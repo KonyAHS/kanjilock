@@ -1,0 +1,23 @@
+name: kanjilock
+
+services:
+  kanjilock:
+    build:
+      context: ..
+    image: kanjilock:local
+    container_name: kanjilock
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=256m
+    environment:
+      # AnkiConnect inside the anki-desktop container (published on the host).
+      ANKICONNECT_URL: http://localhost:8765
+      SYNC_MIN_GAP_S: "60"
+    volumes:
+      - "/path/to/Anki2/User 1:/anki:ro"
+    ports:
+      - "127.0.0.1:3005:3005"
