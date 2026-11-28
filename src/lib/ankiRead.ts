@@ -51,11 +51,12 @@ export function readCollection(db: Database, rollover: number): ParsedCollection
   const byNote = new Map<number, Agg>();
   const minDay = (a: DayKey | null, b: DayKey | null) => (!a ? b : !b ? a : a < b ? a : b);
 
-  for (const [cid, nid, did, type, , due, ivl, lapses, odid, odue] of rows(
+  for (const [cid, nid, did, type, queue, due, ivl, lapses, odid, odue] of rows(
     db,
     'select id, nid, did, type, queue, due, ivl, lapses, odid, odue from cards',
   )) {
     const c = Number(cid), t = Number(type);
+    if (Number(queue) === -1) continue; // suspended: not being studied
     const rawDue = Number(odid) && Number(odue) ? Number(odue) : Number(due);
     let dueDay: DayKey | null = null;
     if (t !== 0) dueDay = rawDue > 1e9 ? dayKeyOf(rawDue * 1000, rollover) : addDays(crtDay, rawDue);
@@ -75,7 +76,8 @@ export function readCollection(db: Database, rollover: number): ParsedCollection
   for (const [id, mid, flds] of rows(db, 'select id, mid, flds from notes')) {
     const nt = notetypes.get(Number(mid));
     const agg = byNote.get(Number(id));
-    if (!nt || !agg) continue;
+    // Only notes that are active and have been studied at least once.
+    if (!nt || !agg || !agg.first) continue;
     const values = String(flds).split('\x1f');
     const fields: Record<string, string> = {};
     nt.fields.forEach((f, i) => (fields[f] = values[i] ?? ''));

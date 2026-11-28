@@ -110,7 +110,7 @@ export function Library({ start }: Props) {
                       <div className="muted small">{itemMeaning(i)}</div>
                     </span>
                     <span className="muted small" style={{ whiteSpace: 'nowrap' }}>
-                      {i.suspended ? 'Paused' : formatDue(i.due, t)}
+                      {i.suspended ? 'Paused' : i.ankiSuspended ? 'Suspended in Anki' : formatDue(i.due, t)}
                     </span>
                   </button>
                 </li>

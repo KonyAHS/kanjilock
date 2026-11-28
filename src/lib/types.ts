@@ -34,7 +34,10 @@ export interface Item {
   lapses: number;
   lastReviewed: DayKey | null;
   addedDay: DayKey;
+  /** Paused by the user in KanjiLock. */
   suspended?: boolean;
+  /** Suspended in Anki or no longer in the collection (set on sync). */
+  ankiSuspended?: boolean;
 }
 
 export interface Settings {

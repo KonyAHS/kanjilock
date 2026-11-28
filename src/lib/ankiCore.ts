@@ -23,8 +23,15 @@ export interface ParsedCollection {
 
 const ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
+/** Reading from HTML ruby markup: <ruby>駆<rt>か</rt></ruby>け → かけ. null if there's no ruby. */
+export function rubyReading(s: string): string | null {
+  if (!/<rt>/i.test(s)) return null;
+  return cleanField(s.replace(/<rp>[^]*?<\/rp>/gi, '').replace(/<ruby>[^]*?<rt>([^]*?)<\/rt>[^]*?<\/ruby>/gi, '$1')).replace(/ /g, '');
+}
+
 export function cleanField(s: string): string {
   return s
+    .replace(/<rp>[^]*?<\/rp>|<rt>[^]*?<\/rt>/gi, '')
     .replace(/\[sound:[^\]]*\]/g, '')
     .replace(/<br\s*\/?>|<div>/gi, ' ')
     .replace(/<[^>]+>/g, '')
@@ -85,11 +92,13 @@ export function mergeNotes(
   for (const n of notes) {
     const m = mappings[n.notetype];
     if (!m?.word || !n.firstReviewDay) { skipped++; continue; }
-    const rawWord = cleanField(n.fields[m.word] ?? '');
-    const { base: text, reading: furi } = splitFurigana(rawWord);
+    const wordHtml = n.fields[m.word] ?? '';
+    const { base: text, reading: bracketFuri } = splitFurigana(cleanField(wordHtml));
+    const furi = rubyReading(wordHtml) ?? bracketFuri;
     if (!text || !KANJI_RE.test(text) || text.length > 24) { skipped++; continue; }
     const readingRaw = m.reading ? cleanField(n.fields[m.reading] ?? '') : '';
-    const reading = (readingRaw ? splitFurigana(readingRaw).reading ?? readingRaw : furi) || undefined;
+    const readingHtml = m.reading ? n.fields[m.reading] ?? '' : '';
+    const reading = (readingRaw ? rubyReading(readingHtml) ?? splitFurigana(readingRaw).reading ?? readingRaw : furi) || undefined;
     const meaning = m.meaning ? cleanField(n.fields[m.meaning] ?? '') || undefined : undefined;
     const sentence = m.sentence ? splitFurigana(cleanField(n.fields[m.sentence] ?? '')).base || undefined : undefined;
     const anki: AnkiInfo = {
@@ -113,7 +122,7 @@ export function mergeNotes(
       updated++;
       // When Anki has rescheduled the card since the last import, follow Anki's due date.
       const due = prev.anki?.due !== n.due && n.due ? n.due : prev.due;
-      items.push({ ...prev, text, reading, meaning, sentence, anki, due });
+      items.push({ ...prev, text, reading, meaning, sentence, anki, due, ankiSuspended: false });
     }
   }
   return { items, added, updated, skipped };

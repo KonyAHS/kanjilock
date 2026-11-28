@@ -45,8 +45,14 @@ export async function applyCollection(
   onProgress?: (msg: string) => void,
 ): Promise<MergeResult> {
   const notes = p.notes.filter((n) => decks.has(n.deck));
-  const res = mergeNotes(notes, maps, getState().items, today());
-  await putItems(res.items);
+  const existing = getState().items;
+  const res = mergeNotes(notes, maps, existing, today());
+  // Notes from these decks that are no longer active in Anki (suspended or deleted) drop out.
+  const present = new Set(res.items.map((i) => i.id));
+  const gone = [...existing.values()].filter(
+    (i) => i.source === 'anki' && !present.has(i.id) && !i.ankiSuspended && decks.has(i.anki?.deck ?? ''),
+  );
+  await putItems([...res.items, ...gone.map((i) => ({ ...i, ankiSuspended: true }))]);
   const s = getState().settings;
   await updateSettings({ ankiMappings: { ...s.ankiMappings, ...maps }, ankiDecks: [...decks] });
   await markImported();

@@ -83,7 +83,21 @@ async function readSnapshot(rollover: number) {
       const dst = join(dir, 'collection.anki2');
       await copyFile(src, dst);
       await copyFile(src + '-wal', dst + '-wal').catch(() => {});
-      const db = new DatabaseSync(dst);
+      // Anki declares some columns COLLATE unicase (its own collation), which plain SQLite
+      // doesn't have, so queries on e.g. `fields` fail. Strip it from the schema of this
+      // throwaway copy only; the real collection is never opened.
+      {
+        const w = new DatabaseSync(dst);
+        try {
+          w.enableDefensive?.(false); // Node 24+; older versions aren't defensive by default
+          w.exec('PRAGMA writable_schema=ON');
+          w.exec("UPDATE sqlite_master SET sql = replace(sql, ' COLLATE unicase', '') WHERE sql LIKE '%COLLATE unicase%'");
+          w.exec('PRAGMA writable_schema=OFF');
+        } finally {
+          w.close();
+        }
+      }
+      const db = new DatabaseSync(dst, { readOnly: true });
       try {
         // Adapter: readCollection expects sql.js's exec() result shape.
         const adapter = {

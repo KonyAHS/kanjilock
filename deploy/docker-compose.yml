@@ -16,6 +16,8 @@ services:
     environment:
       # AnkiConnect inside the anki-desktop container (published on the host).
       ANKICONNECT_URL: http://localhost:8765
+      # Study days are computed in local time (Anki rollover hour).
+      TZ: UTC
       SYNC_MIN_GAP_S: "60"
     volumes:
       - "/path/to/Anki2/User 1:/anki:ro"

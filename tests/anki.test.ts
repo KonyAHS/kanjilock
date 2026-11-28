@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import initSqlJs from 'sql.js';
 import { readCollection } from '../src/lib/ankiRead.ts';
-import { cleanField, guessMapping, mergeNotes, splitFurigana } from '../src/lib/ankiCore.ts';
+import { cleanField, guessMapping, mergeNotes, rubyReading, splitFurigana } from '../src/lib/ankiCore.ts';
 import { addDays, dayKeyOf } from '../src/lib/date.ts';
 import { applyReview, planDay } from '../src/lib/scheduler.ts';
 import type { Item } from '../src/lib/types.ts';
@@ -29,30 +29,33 @@ async function makeCollection() {
   note(200, '平身低頭', 'へいしんていとう', 'prostrating oneself', '平身低頭で頼み込み');
   note(300, '新しい', 'あたらしい', 'new', '');
   note(400, '本[ほん]', '', 'book&nbsp;', '');
+  note(500, '鳴く', 'なく', 'to chirp', '');
   const card = (id: number, nid: number, type: number, queue: number, due: number, ivl: number, lapses = 0) =>
     db.run('insert into cards values (?,?,?,?,?,?,?,?,?,?)', [id, nid, 10, type, queue, due, ivl, lapses, 0, 0]);
   card(1, 100, 2, 2, 100, 2); // review, due today (day 100)
   card(2, 200, 3, 1, Math.floor(now / 1000) + 600, 0, 1); // relearning, due in 10 min
   card(3, 300, 0, 0, 5, 0); // new, never studied
   card(4, 400, 1, 3, 101, 0); // day-learning, due tomorrow
+  card(5, 500, 2, -1, 90, 30); // suspended review card
   const rev = (ts: number, cid: number, ease: number, type: number) => db.run('insert into revlog values (?,?,?,?)', [ts, cid, ease, type]);
   rev(now - 2 * DAY, 1, 3, 0);
   rev(now - 5 * DAY, 2, 3, 0);
   rev(now - 60_000, 2, 1, 1); // failed today
   rev(now - 30_000, 4, 3, 0); // first seen today
+  rev(now - 40 * DAY, 5, 3, 0);
   return db;
 }
 
 test('reads due dates, first review and failures from a collection', async () => {
   const p = readCollection(await makeCollection(), R);
-  assert.deepEqual(p.decks, [{ name: 'Japanese::Core', count: 4 }]);
+  assert.deepEqual(p.decks, [{ name: 'Japanese::Core', count: 3 }]);
   const by = Object.fromEntries(p.notes.map((n) => [n.noteId, n]));
   assert.equal(by[100].due, today);
   assert.equal(by[100].firstReviewDay, addDays(today, -2));
   assert.equal(by[100].lastFailDay, null);
   assert.equal(by[200].lastFailDay, today);
-  assert.equal(by[300].due, null);
-  assert.equal(by[300].firstReviewDay, null);
+  assert.equal(by[300], undefined); // never studied
+  assert.equal(by[500], undefined); // suspended
   assert.equal(by[400].due, addDays(today, 1));
   assert.equal(by[400].firstReviewDay, today);
 });
@@ -63,7 +66,7 @@ test('merges into items and builds today\'s plan', async () => {
   assert.deepEqual(m, { word: 'Expression', reading: 'Reading', meaning: 'Meaning', sentence: 'Sentence' });
   const res = mergeNotes(p.notes, { Japanese: m }, new Map(), today);
   assert.equal(res.added, 3);
-  assert.equal(res.skipped, 1); // never-studied note
+  assert.equal(res.skipped, 0);
   const book = res.items.find((i) => i.text === '本')!;
   assert.equal(book.reading, 'ほん');
   assert.equal(book.meaning, 'book');
@@ -102,6 +105,13 @@ test('failed writing comes back tomorrow; done items leave today\'s plan', () =>
   assert.equal(planDay([failed], today, 5).core.length, 0);
   assert.equal(planDay([failed], today, 5).doneToday, 1);
   assert.equal(planDay([failed], addDays(today, 1), 5).core[0].reason, 'due');
+});
+
+test('reads ruby furigana', () => {
+  const html = '<ruby>駆<rp>(</rp><rt>か</rt><rp>)</rp></ruby>け<ruby>出<rp>(</rp><rt>だ</rt><rp>)</rp></ruby>し';
+  assert.equal(cleanField(html), '駆け出し');
+  assert.equal(rubyReading(html), 'かけだし');
+  assert.equal(rubyReading('駆け出し'), null);
 });
 
 test('cleans fields', () => {

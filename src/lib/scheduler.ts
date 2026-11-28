@@ -12,7 +12,7 @@ const RANK: Record<Reason, number> = { failed: 0, learned: 1, queued: 2, due: 3 
 
 /** Why an item wants practice today, or null if it doesn't. */
 export function reasonFor(item: Item, today: DayKey): Reason | null {
-  if (item.suspended || item.lastReviewed === today) return null;
+  if (item.suspended || item.ankiSuspended || item.lastReviewed === today) return null;
   if (item.anki?.lastFailDay === today) return 'failed';
   if (item.anki?.firstReviewDay === today) return 'learned';
   if (item.source === 'manual' && item.reps === 0) return 'queued';
@@ -55,7 +55,7 @@ export function planDay(items: Iterable<Item>, today: DayKey, dailyCount: number
 /** Already-practiced items not due today, soonest due first — for extra review. */
 export function reviewAhead(items: Iterable<Item>, today: DayKey, limit: number): Item[] {
   return [...items]
-    .filter((i) => !i.suspended && i.lastReviewed !== today && i.reps > 0 && !reasonFor(i, today))
+    .filter((i) => !i.suspended && !i.ankiSuspended && i.lastReviewed !== today && i.reps > 0 && !reasonFor(i, today))
     .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999'))
     .slice(0, limit);
 }
@@ -83,6 +83,7 @@ export function upcoming(items: Iterable<Item>, today: DayKey, days: number): It
   return [...items].filter(
     (i) =>
       !i.suspended &&
+      !i.ankiSuspended &&
       (reasonFor(i, today) !== null || (i.due !== null && i.due <= horizon) || (i.anki?.due && i.anki.due <= horizon)),
   );
 }
