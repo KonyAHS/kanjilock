@@ -22,6 +22,8 @@ const output = (a, name) => ({ Type: 'ActionOutput', OutputUUID: a.WFWorkflowAct
 const SHORTCUT_INPUT = { Type: 'ExtensionInput' };
 const CURRENT_DATE = { Type: 'CurrentDate' };
 const text = (s) => ({ Value: { string: s, attachmentsByRange: {} }, WFSerializationType: 'WFTextTokenString' });
+// Date fields are text fields: a variable goes in as a one-character token string.
+const token = (value) => ({ Value: { string: '￼', attachmentsByRange: { '{0, 1}': value } }, WFSerializationType: 'WFTextTokenString' });
 
 // ---- actions ----
 const act = (id, params = {}, withUUID = false) => {
@@ -57,8 +59,8 @@ const getFile = act('documentpicker.open', { WFGetFilePath: text(FILE), WFFileEr
 const getDates = act('detect.date', {}, true);
 P(getDates).WFInput = att(output(getFile, 'File'));
 const since = act('gettimebetweendates', { WFTimeUntilUnit: 'Seconds' }, true);
-P(since).WFTimeUntilFromDate = att(output(getDates, 'Dates'));
-P(since).WFInput = att(CURRENT_DATE);
+P(since).WFTimeUntilFromDate = token(output(getDates, 'Dates'));
+P(since).WFInput = token(CURRENT_DATE);
 
 const lockOut = () => [
   act('notification', { WFNotificationActionTitle: 'Locked', WFNotificationActionBody: 'Earn time in KanjiLock', WFNotificationActionSound: false }),
