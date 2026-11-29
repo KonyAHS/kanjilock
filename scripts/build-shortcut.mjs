@@ -5,10 +5,13 @@
 //   Without input (the "App is opened" automation runs it):
 //     reads that date; if it's missing or in the past, goes to the Home Screen.
 //
-// iOS only imports signed shortcuts. Sign on any Mac (takes a few seconds):
+// iOS only imports signed shortcuts, so this also signs it with RoutineHub's HubSign service
+// and writes public/KanjiLock.shortcut. Pass --no-sign to skip. On a Mac you can sign it yourself:
 //   shortcuts sign --mode anyone --input public/KanjiLock.unsigned.shortcut --output public/KanjiLock.shortcut
 import { randomUUID } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const FILE = 'kanjilock.txt';
 const uuid = () => randomUUID().toUpperCase();
@@ -109,3 +112,17 @@ ${plist(workflow)}
 `;
 writeFileSync(new URL('../public/KanjiLock.unsigned.shortcut', import.meta.url), xml);
 console.log('Wrote public/KanjiLock.unsigned.shortcut');
+
+if (!process.argv.includes('--no-sign')) {
+  // curl rather than fetch: the service rejects Node's fetch.
+  const out = fileURLToPath(new URL('../public/KanjiLock.shortcut', import.meta.url));
+  const input = fileURLToPath(new URL('../public/KanjiLock.unsigned.shortcut', import.meta.url));
+  const status = execFileSync('curl', ['-s', '-m', '60', '-o', out, '-w', '%{http_code}', '-X', 'POST',
+    'https://hubsign.routinehub.services/sign', '--form-string', 'shortcutName=KanjiLock', '-F', `shortcut=@${input}`]).toString();
+  if (status !== '200' || readFileSync(out).subarray(0, 4).toString() !== 'AEA1') {
+    rmSync(out, { force: true });
+    console.error(`Signing failed (HTTP ${status}). Sign on a Mac instead (see the top of this file).`);
+    process.exit(1);
+  }
+  console.log('Wrote public/KanjiLock.shortcut (signed)');
+}
