@@ -95,7 +95,7 @@ export function Settings() {
         <h3>2. Create the automation</h3>
         <ol className="steps">
           <li>Shortcuts → Automation → <b>+</b> → <b>App</b>. Choose the distracting apps, select <b>Is Opened</b>, and <b>Run Immediately</b>.</li>
-          <li>Next → <b>KanjiLock</b> (under My Shortcuts). Turn off <b>Notify When Run</b>.</li>
+          <li>Next → <b>KanjiLock</b> (under My Shortcuts). Leave <b>Input</b> empty, and turn off <b>Notify When Run</b>.</li>
         </ol>
         <h3>3. Test it</h3>
         <ol className="steps">
