@@ -53,6 +53,8 @@ export interface Settings {
   prefetchDays: number;
   shortcutName: string;
   strictOrder: boolean;
+  /** Draw freely and grade yourself instead of having each stroke checked. */
+  freeDraw: boolean;
   /** 0.7 (strict) … 1.5 (lenient). */
   leniency: number;
   /** Mistakes per kanji allowed before the item counts as failed. */
@@ -78,6 +80,7 @@ export const DEFAULT_SETTINGS: Settings = {
   prefetchDays: 3,
   shortcutName: 'KanjiLock',
   strictOrder: true,
+  freeDraw: false,
   leniency: 1,
   mistakesAllowed: 2,
   speak: true,

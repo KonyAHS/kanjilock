@@ -3,12 +3,12 @@ import { IconBack, IconSpeaker } from '../components/icons';
 import { KanjiDetail } from '../components/KanjiDetail';
 import { StrokeView } from '../components/StrokeView';
 import { useStrokes } from '../components/ui';
-import { WritingPad, type PadResult } from '../components/WritingPad';
+import { FreePad, WritingPad, type PadResult } from '../components/WritingPad';
 import { playSentence, playWord, preloadAudio } from '../lib/audio';
 import { formatMinutes } from '../lib/date';
 import { kanjiInfo, shortMeaning } from '../lib/kanjidata';
 import { isKanji, kanjiIn } from '../lib/kanjivg';
-import { earn, getState, recordResult, useStore } from '../lib/store';
+import { earn, getState, recordResult, updateSettings, useStore } from '../lib/store';
 import type { Item } from '../lib/types';
 
 type Phase = 'study' | 'trace' | 'recall';
@@ -128,6 +128,7 @@ export function Session({ items, title, onExit, onMore }: Props) {
           leniency={settings.leniency}
           strictOrder={settings.strictOrder}
           mistakesAllowed={settings.mistakesAllowed}
+          freeDraw={settings.freeDraw}
           speakOn={settings.speak}
           onActivity={timer.ping}
           onGraded={finishEntry}
@@ -208,13 +209,14 @@ interface WriteProps {
   leniency: number;
   strictOrder: boolean;
   mistakesAllowed: number;
+  freeDraw: boolean;
   speakOn: boolean;
   onActivity: () => void;
   onGraded: (pass: boolean, mistakes: number) => Promise<void>;
   onNext: () => void;
 }
 
-function Write({ entry: e, leniency, strictOrder, mistakesAllowed, speakOn, onActivity, onGraded, onNext }: WriteProps) {
+function Write({ entry: e, leniency, strictOrder, mistakesAllowed, freeDraw, speakOn, onActivity, onGraded, onNext }: WriteProps) {
   const item = e.item;
   const chars = useMemo(() => [...item.text], [item.text]);
   const kanjiPositions = useMemo(() => chars.map((c, i) => (isKanji(c) ? i : -1)).filter((i) => i >= 0), [chars]);
@@ -230,7 +232,7 @@ function Write({ entry: e, leniency, strictOrder, mistakesAllowed, speakOn, onAc
   const complete = (r: Record<number, PadResult>) => {
     const vals = Object.values(r);
     const mistakes = vals.reduce((a, x) => a + x.mistakes, 0);
-    const pass = vals.every((x) => !x.revealed && x.mistakes <= mistakesAllowed);
+    const pass = vals.every((x) => (x.grade ? x.grade !== 'wrong' : !x.revealed && x.mistakes <= mistakesAllowed));
     setGraded(pass);
     onGraded(e.phase === 'trace' ? true : pass, mistakes);
     if (speakOn) playWord(item);
@@ -280,15 +282,24 @@ function Write({ entry: e, leniency, strictOrder, mistakesAllowed, speakOn, onAc
           const r = results[i];
           const isCur = graded === null && i === charIndex;
           return (
-            <span key={i} className={`slot${isCur ? ' cur' : ''}${r && (r.revealed || r.mistakes > mistakesAllowed) ? ' miss' : ''}`}>
+            <span key={i} className={`slot${isCur ? ' cur' : ''}${r && (r.grade ? r.grade === 'wrong' : r.revealed || r.mistakes > mistakesAllowed) ? ' miss' : ''}`}>
               {r ? c : ''}
             </span>
           );
         })}
       </div>
 
+      {graded === null && data && (
+        <div className="seg" style={{ maxWidth: 260, margin: '0 auto 8px' }}>
+          <button className={freeDraw ? '' : 'on'} onClick={() => updateSettings({ freeDraw: false })}>Guided</button>
+          <button className={freeDraw ? 'on' : ''} onClick={() => updateSettings({ freeDraw: true })}>Free</button>
+        </div>
+      )}
+
       {graded === null ? (
-        data ? (
+        data && freeDraw ? (
+          <FreePad key={`${e.key}-${pos}-free`} data={data} trace={e.phase === 'trace'} onDone={record} onActivity={onActivity} />
+        ) : data ? (
           <WritingPad
             key={`${e.key}-${pos}`}
             data={data}
@@ -307,6 +318,8 @@ function Write({ entry: e, leniency, strictOrder, mistakesAllowed, speakOn, onAc
     </div>
   );
 }
+
+const GRADE_LABEL = { good: 'you said correct', half: 'you said half', wrong: 'you said wrong' } as const;
 
 function ResultPanel({ item, pass, results, chars, strokes, trace, onNext }: {
   item: Item; pass: boolean; results: Record<number, PadResult>; chars: string[];
@@ -335,7 +348,7 @@ function ResultPanel({ item, pass, results, chars, strokes, trace, onNext }: {
                 {info && <span className="pill">{shortMeaning(info.meaning)}</span>}
                 <div className="m">
                   {strokes[c]?.strokes.length ?? info?.strokes ?? '?'} strokes
-                  {r && !trace ? ` · ${r.revealed ? 'shown' : r.mistakes === 0 ? 'no mistakes' : `${r.mistakes} mistake${r.mistakes > 1 ? 's' : ''}`}` : ''}
+                  {r && !trace ? ` · ${r.grade ? GRADE_LABEL[r.grade] : r.revealed ? 'shown' : r.mistakes === 0 ? 'no mistakes' : `${r.mistakes} mistake${r.mistakes > 1 ? 's' : ''}`}` : ''}
                 </div>
               </span>
             </div>

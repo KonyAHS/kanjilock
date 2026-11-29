@@ -63,7 +63,11 @@ export function Settings() {
           <input type="checkbox" checked={s.strictOrder} onChange={(e) => updateSettings({ strictOrder: e.target.checked })} style={{ width: 22, height: 22, accentColor: 'var(--accent)' }} />
         </label>
         <label className="setting-row">
-          <span><div className="label">Read words aloud</div><div className="hint">Uses the device's Japanese voice</div></span>
+          <span><div className="label">Free drawing</div><div className="hint">Draw without stroke checks, then grade yourself. Also switchable while writing</div></span>
+          <input type="checkbox" checked={s.freeDraw} onChange={(e) => updateSettings({ freeDraw: e.target.checked })} style={{ width: 22, height: 22, accentColor: 'var(--accent)' }} />
+        </label>
+        <label className="setting-row">
+          <span><div className="label">Read words aloud</div><div className="hint">Plays Anki's recording, or the device's Japanese voice if there is none</div></span>
           <input type="checkbox" checked={s.speak} onChange={(e) => updateSettings({ speak: e.target.checked })} style={{ width: 22, height: 22, accentColor: 'var(--accent)' }} />
         </label>
         <Row label="New day starts at" hint="Same as Anki's “next day starts at”">
