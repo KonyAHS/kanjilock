@@ -53,6 +53,21 @@ export function splitFurigana(s: string): { base: string; reading: string | null
 
 const has = (n: string, ...keys: string[]) => keys.some((k) => n.includes(k));
 
+/** First [sound:file] in a field. */
+export const soundIn = (s: string | undefined) => s?.match(/\[sound:([^\]]+)\]/)?.[1]?.trim() || undefined;
+
+/** Word and sentence audio: from fields named like audio/sound, else [sound:] in the word or reading field. */
+export function findAudio(fields: Record<string, string>, m: FieldMapping) {
+  const names = Object.keys(fields);
+  const isAudio = (n: string) => has(n.toLowerCase(), 'audio', 'sound', '音声');
+  const isSentence = (n: string) => has(n.toLowerCase(), 'sentence', '例文');
+  const from = (pred: (n: string) => boolean) => names.filter(pred).map((n) => soundIn(fields[n])).find(Boolean);
+  return {
+    audio: from((n) => isAudio(n) && !isSentence(n)) ?? soundIn(fields[m.word]) ?? (m.reading ? soundIn(fields[m.reading]) : undefined),
+    sentenceAudio: from((n) => isAudio(n) && isSentence(n)) ?? (m.sentence ? soundIn(fields[m.sentence]) : undefined),
+  };
+}
+
 export function guessMapping(fields: string[]): FieldMapping {
   const low = fields.map((f) => f.toLowerCase());
   const pick = (pred: (n: string) => boolean) => fields[low.findIndex(pred)] ?? '';
@@ -101,6 +116,7 @@ export function mergeNotes(
     const reading = (readingRaw ? rubyReading(readingHtml) ?? splitFurigana(readingRaw).reading ?? readingRaw : furi) || undefined;
     const meaning = m.meaning ? cleanField(n.fields[m.meaning] ?? '') || undefined : undefined;
     const sentence = m.sentence ? splitFurigana(cleanField(n.fields[m.sentence] ?? '')).base || undefined : undefined;
+    const { audio, sentenceAudio } = findAudio(n.fields, m);
     const anki: AnkiInfo = {
       noteId: n.noteId,
       deck: n.deck,
@@ -115,14 +131,14 @@ export function mergeNotes(
     if (!prev) {
       added++;
       items.push({
-        id, source: 'anki', text, reading, meaning, sentence, anki,
+        id, source: 'anki', text, reading, meaning, sentence, audio, sentenceAudio, anki,
         due: n.due, ivl: 0, reps: 0, lapses: 0, lastReviewed: null, addedDay: today,
       });
     } else {
       updated++;
       // When Anki has rescheduled the card since the last import, follow Anki's due date.
       const due = prev.anki?.due !== n.due && n.due ? n.due : prev.due;
-      items.push({ ...prev, text, reading, meaning, sentence, anki, due, ankiSuspended: false });
+      items.push({ ...prev, text, reading, meaning, sentence, audio, sentenceAudio, anki, due, ankiSuspended: false });
     }
   }
   return { items, added, updated, skipped };

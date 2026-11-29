@@ -62,6 +62,7 @@ export function Home({ start, goLibrary, goTime, goSettings }: Props) {
           <div className="bar" style={{ margin: '10px 0 6px' }}>
             <i style={{ width: `${total ? (plan.doneToday / Math.max(total, s.settings.dailyCount)) * 100 : 0}%` }} />
           </div>
+          {!allDone && <p className="muted small" style={{ margin: '0 0 2px' }}>Tap a word to practice just that one.</p>}
           {allDone ? (
             <div className="empty" style={{ paddingBottom: 8 }}>
               <span className="jp">{plan.doneToday ? '済' : '空'}</span>
@@ -69,7 +70,7 @@ export function Home({ start, goLibrary, goTime, goSettings }: Props) {
             </div>
           ) : (
             <>
-              <ItemList list={plan.core} />
+              <ItemList list={plan.core} onPick={(item) => start([item], item.text)} />
               <button className="btn primary block" style={{ marginTop: 12 }} onClick={() => start(plan.core.map((c) => c.item), "Today's set")}>
                 Start · {plan.core.length} {plan.core.length === 1 ? 'word' : 'words'}
               </button>
@@ -122,17 +123,20 @@ export function Home({ start, goLibrary, goTime, goSettings }: Props) {
   );
 }
 
-function ItemList({ list }: { list: Candidate[] }) {
+function ItemList({ list, onPick }: { list: Candidate[]; onPick: (item: Item) => void }) {
   return (
     <ul className="list">
       {list.map(({ item, reason }) => (
         <li key={item.id}>
-          <span className="word">{item.text}</span>
-          <span className="meta">
-            <div className="small" style={{ fontWeight: 600 }}>{item.reading ?? ''}</div>
-            <div className="muted small">{itemMeaning(item)}</div>
-          </span>
-          <span className={`tag ${reason}`}>{REASON_LABEL[reason]}</span>
+          <button className="rowbtn" onClick={() => onPick(item)}>
+            <span className="word">{item.text}</span>
+            <span className="meta">
+              <div className="small" style={{ fontWeight: 600 }}>{item.reading ?? ''}</div>
+              <div className="muted small">{itemMeaning(item)}</div>
+            </span>
+            <span className={`tag ${reason}`}>{REASON_LABEL[reason]}</span>
+            <IconChevron />
+          </button>
         </li>
       ))}
     </ul>

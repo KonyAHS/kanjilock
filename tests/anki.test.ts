@@ -118,3 +118,21 @@ test('cleans fields', () => {
   assert.equal(cleanField('<div>食べる</div>[sound:x.mp3]&amp;'), '食べる&');
   assert.deepEqual(splitFurigana('日本語[にほんご]を 勉強[べんきょう]する'), { base: '日本語を勉強する', reading: 'にほんごをべんきょうする' });
 });
+
+test('findAudio: word and sentence audio from Kiku-style fields', async () => {
+  const { findAudio } = await import('../src/lib/ankiCore.ts');
+  const fields = {
+    Expression: '処断',
+    ExpressionReading: 'しょだん',
+    ExpressionAudio: '[sound:word_1.ogg]',
+    Sentence: 'その処断について',
+    SentenceAudio: '[sound:sent 2.ogg]',
+  };
+  const m = { word: 'Expression', reading: 'ExpressionReading', meaning: '', sentence: 'Sentence' };
+  assert.deepEqual(findAudio(fields, m), { audio: 'word_1.ogg', sentenceAudio: 'sent 2.ogg' });
+  // No audio fields: falls back to [sound:] inside the word field.
+  assert.deepEqual(findAudio({ Front: '猫[sound:neko.mp3]', Back: 'cat' }, { word: 'Front', reading: '', meaning: 'Back', sentence: '' }), {
+    audio: 'neko.mp3',
+    sentenceAudio: undefined,
+  });
+});

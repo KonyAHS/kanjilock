@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { IconBack, IconSpeaker } from '../components/icons';
 import { KanjiDetail } from '../components/KanjiDetail';
 import { StrokeView } from '../components/StrokeView';
-import { speak, useStrokes } from '../components/ui';
+import { useStrokes } from '../components/ui';
 import { WritingPad, type PadResult } from '../components/WritingPad';
+import { playSentence, playWord, preloadAudio } from '../lib/audio';
 import { formatMinutes } from '../lib/date';
 import { kanjiInfo, shortMeaning } from '../lib/kanjidata';
 import { isKanji, kanjiIn } from '../lib/kanjivg';
@@ -64,6 +65,11 @@ export function Session({ items, title, onExit, onMore }: Props) {
   const [stats, setStats] = useState({ pass: 0, fail: 0 });
   const retried = useRef(new Set<string>());
   const timer = useActiveTimer();
+
+  useEffect(() => {
+    if (settings.speak) preloadAudio(items);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const cur = queue[idx] as Entry | undefined;
   const finished = !cur;
@@ -147,7 +153,7 @@ function WordHeader({ item, speakOn }: { item: Item; speakOn: boolean }) {
         <div style={{ fontSize: 16, fontWeight: 600 }}>{itemMeaning(item)}</div>
       </div>
       {speakOn && (
-        <button className="icon-btn" aria-label="Play" onClick={() => speak(item.reading || item.text)}>
+        <button className="icon-btn" aria-label="Play" onClick={() => playWord(item)}>
           <IconSpeaker />
         </button>
       )}
@@ -164,7 +170,16 @@ function Study({ item, onNext }: { item: Item; onNext: () => void }) {
         <p className="eyebrow red">New</p>
         <div className="jp" style={{ fontSize: 40, lineHeight: 1.2, marginBottom: 6 }}>{item.text}</div>
         <WordHeader item={item} speakOn={getState().settings.speak} />
-        {item.sentence && <p className="prompt" style={{ fontSize: 16, marginTop: 8 }}>{highlight(item.sentence, item.text)}</p>}
+        {item.sentence && (
+          <div className="spread" style={{ alignItems: 'flex-start', marginTop: 8 }}>
+            <p className="prompt" style={{ fontSize: 16, margin: 0 }}>{highlight(item.sentence, item.text)}</p>
+            {getState().settings.speak && (
+              <button className="icon-btn" aria-label="Play sentence" onClick={() => playSentence(item)}>
+                <IconSpeaker />
+              </button>
+            )}
+          </div>
+        )}
       </div>
       {chars.map((c) => (
         <div key={c} className="card">
@@ -218,7 +233,7 @@ function Write({ entry: e, leniency, strictOrder, mistakesAllowed, speakOn, onAc
     const pass = vals.every((x) => !x.revealed && x.mistakes <= mistakesAllowed);
     setGraded(pass);
     onGraded(e.phase === 'trace' ? true : pass, mistakes);
-    if (speakOn) speak(item.reading || item.text);
+    if (speakOn) playWord(item);
   };
 
   const record = (r: PadResult) => {

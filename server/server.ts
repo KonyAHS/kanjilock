@@ -11,11 +11,12 @@
 //   ANKICONNECT_URL   e.g. http://host.docker.internal:8765 (optional; enables sync)
 //   SYNC_MIN_GAP_S    minimum seconds between AnkiWeb syncs (default 60)
 
+import { execFile } from 'node:child_process';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { copyFile, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { extname, join, normalize, resolve, sep } from 'node:path';
+import { basename, extname, join, normalize, resolve, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { gzipSync } from 'node:zlib';
 import { readCollection } from '../src/lib/ankiRead.ts';
@@ -130,6 +131,43 @@ async function collectionReadable() {
   }
 }
 
+// ---------------- Media ----------------
+
+const PLAYABLE: Record<string, string> = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.wav': 'audio/wav' };
+const converted = new Map<string, Buffer>(); // small LRU of transcoded clips
+const CONVERTED_MAX = 300;
+
+/** Audio from collection.media. Formats iOS can't play reliably (ogg, opus, webm…) are converted to MP3. */
+async function serveMedia(req: IncomingMessage, res: ServerResponse, raw: string) {
+  const name = decodeURIComponent(raw);
+  if (!PROFILE || !name || name !== basename(name) || name.startsWith('.')) return res.writeHead(400).end();
+  const file = join(PROFILE, 'collection.media', name);
+  const info = await stat(file).catch(() => null);
+  if (!info?.isFile()) return res.writeHead(404).end();
+  const cache = 'public, max-age=31536000, immutable';
+  const type = PLAYABLE[extname(name).toLowerCase()];
+  if (type) {
+    res.writeHead(200, { 'content-type': type, 'content-length': info.size, 'cache-control': cache });
+    if (req.method === 'HEAD') return res.end();
+    return void createReadStream(file).pipe(res);
+  }
+  let mp3 = converted.get(name);
+  if (!mp3) {
+    mp3 = await new Promise<Buffer>((ok, fail) =>
+      execFile(
+        'ffmpeg',
+        ['-v', 'error', '-i', file, '-vn', '-ac', '1', '-b:a', '64k', '-f', 'mp3', 'pipe:1'],
+        { encoding: 'buffer', maxBuffer: 20 * 1024 * 1024, timeout: 20_000 },
+        (err, out) => (err ? fail(err) : ok(out)),
+      ),
+    );
+    converted.set(name, mp3);
+    if (converted.size > CONVERTED_MAX) converted.delete(converted.keys().next().value!);
+  }
+  res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': mp3.length, 'cache-control': cache });
+  res.end(req.method === 'HEAD' ? undefined : mp3);
+}
+
 // ---------------- HTTP ----------------
 
 const TYPES: Record<string, string> = {
@@ -182,7 +220,9 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
   // Works whether the app is mounted at / or under a path prefix.
   const api = url.pathname.match(/\/api\/(status|anki)$/)?.[1];
+  const media = url.pathname.match(/\/api\/media\/([^/]+)$/)?.[1];
   try {
+    if (media) return await serveMedia(req, res, media);
     if (api === 'status') {
       return sendJson(req, res, 200, {
         ok: true,

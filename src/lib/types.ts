@@ -24,6 +24,9 @@ export interface Item {
   reading?: string;
   meaning?: string;
   sentence?: string;
+  /** Anki media file names (from [sound:…]) for the word and the sentence. */
+  audio?: string;
+  sentenceAudio?: string;
   anki?: AnkiInfo;
 
   // Writing schedule (KanjiLock's own state)

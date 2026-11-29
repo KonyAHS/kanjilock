@@ -30,6 +30,18 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,json,wasm}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallbackDenylist: [/\/api\//, /\.shortcut$/],
+        runtimeCaching: [
+          {
+            // Anki recordings: file names change when the audio does, so cache them for good.
+            urlPattern: /\/api\/media\//,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'anki-media',
+              expiration: { maxEntries: 1000 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+        ],
       },
     }),
   ],

@@ -8,6 +8,7 @@ RUN npm run build:web
 
 # Runtime: Node serves the PWA and the read-only Anki API
 FROM node:26-alpine
+RUN apk add --no-cache ffmpeg
 WORKDIR /app
 ENV NODE_ENV=production \
     NODE_NO_WARNINGS=1 \

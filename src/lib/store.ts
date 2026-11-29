@@ -1,3 +1,4 @@
+import { mediaUrl } from './audio';
 import { useSyncExternalStore } from 'react';
 import { db, kvGet, kvSet } from './db';
 import { dayKeyOf } from './date';
@@ -226,6 +227,8 @@ export async function recentLedger(limit = 30): Promise<LedgerEntry[]> {
 
 export async function prefetchUpcoming(onProgress?: (done: number, total: number) => void) {
   const list = upcoming(state.items.values(), today(), state.settings.prefetchDays);
+  // The service worker keeps these for offline use.
+  for (const i of list) for (const f of [i.audio, i.sentenceAudio]) if (f) fetch(mediaUrl(f)).catch(() => {});
   return prefetchChars(list.flatMap((i) => kanjiIn(i.text)), onProgress);
 }
 
