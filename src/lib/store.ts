@@ -55,6 +55,7 @@ export async function init() {
     kvGet<number>('lastImport'),
   ]);
   const s = { ...DEFAULT_SETTINGS, ...settings };
+  if (s.shortcutName === 'KanjiLock Unlock') s.shortcutName = DEFAULT_SETTINGS.shortcutName;
   const t = dayKeyOf(Date.now(), s.rolloverHour);
   set({
     ready: true,
@@ -176,12 +177,17 @@ export async function earn(activeMs: number, note: string) {
 
 export const spendable = () => state.balance + state.settings.maxDebt;
 
-export function shortcutUrl(minutes: number) {
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Shortcuts URL that tells the KanjiLock shortcut until when apps stay open (local time). */
+export function shortcutUrl(until: number) {
+  const d = new Date(until > Date.now() ? until : 0);
+  const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   const name = encodeURIComponent(state.settings.shortcutName);
-  return `shortcuts://run-shortcut?name=${name}&input=text&text=${Math.max(0, Math.ceil(minutes))}`;
+  return `shortcuts://run-shortcut?name=${name}&input=text&text=${encodeURIComponent(stamp)}`;
 }
 
-/** Spends minutes and returns the Shortcuts URL that tells iOS how long apps stay open. */
+/** Spends minutes and returns the Shortcuts URL that tells iOS until when apps stay open. */
 export async function startUnlock(minutes: number): Promise<string> {
   if (minutes <= 0 || minutes > spendable() + 1e-9) throw new Error('Not enough time');
   const now = Date.now();
@@ -192,7 +198,7 @@ export async function startUnlock(minutes: number): Promise<string> {
   await addLedger({ ts: now, kind: 'spend', minutes: -minutes, note: `Unlocked ${minutes} min` });
   await kvSet('unlock', unlock);
   set({ unlock });
-  return shortcutUrl((unlock.until - now) / 60_000);
+  return shortcutUrl(unlock.until);
 }
 
 /** Ends the unlock now and refunds the unused whole minutes. */

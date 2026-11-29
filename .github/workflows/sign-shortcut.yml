@@ -1,0 +1,36 @@
+name: Sign shortcut
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: [scripts/build-shortcut.mjs]
+
+permissions:
+  contents: write
+
+jobs:
+  sign:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/build-shortcut.mjs
+      - name: Sign
+        run: |
+          plutil -lint public/KanjiLock.unsigned.shortcut
+          plutil -convert binary1 -o /tmp/KanjiLock.shortcut public/KanjiLock.unsigned.shortcut
+          shortcuts sign --mode anyone --input /tmp/KanjiLock.shortcut --output public/KanjiLock.shortcut
+          test -s public/KanjiLock.shortcut
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KanjiLock.shortcut
+          path: public/KanjiLock.shortcut
+      - name: Commit signed shortcut
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/KanjiLock.shortcut
+          git diff --cached --quiet || (git commit -m "Sign KanjiLock shortcut" && git push)

@@ -84,31 +84,26 @@ export function Settings() {
       <div className="card" id="lock-setup">
         <h2>Lock setup (iPhone)</h2>
         <p>
-          Web apps can't block other apps by themselves, so KanjiLock uses two Shortcuts and an automation.
-          Unlocking here sends the number of minutes to Shortcuts; opening a locked app sends you back to the Home Screen.
+          Web apps can't block other apps by themselves, so KanjiLock uses one Shortcut and one automation.
+          Unlocking here tells the shortcut until when apps stay open; opening a locked app sends you back to the Home Screen.
         </p>
-        <h3>1. Shortcut “{s.shortcutName}”</h3>
-        <ol className="steps">
-          <li>Shortcuts → <b>+</b> → name it exactly <span className="code">{s.shortcutName}</span>.</li>
-          <li>Add <b>Save File</b>. Set the file to <b>Shortcut Input</b>, turn off <b>Ask Where to Save</b>, set the path to <span className="code">kanjilock.txt</span> and turn on <b>Overwrite If File Exists</b>.</li>
-          <li>If Shortcuts shows “Receive input from…”, choose <b>Text</b> and “If there's no input: <b>Continue</b>”.</li>
-        </ol>
-        <h3>2. Shortcut “KanjiLock Gate”</h3>
-        <ol className="steps">
-          <li><b>Get File</b> from the Shortcuts folder, path <span className="code">kanjilock.txt</span>, <b>Error If Not Found</b> off.</li>
-          <li><b>Get Details of Files</b> → <b>Last Modified Date</b> of that file.</li>
-          <li><b>Get Numbers from Input</b> with the file.</li>
-          <li><b>Adjust Date</b>: Add <b>Numbers</b> minutes to <b>Last Modified Date</b>.</li>
-          <li><b>If</b> <b>Adjusted Date</b> <i>is before</i> <b>Current Date</b>:</li>
-          <li style={{ listStyle: 'none' }}>→ <b>Show Notification</b> “Locked — earn time in KanjiLock”, then <b>Go to Home Screen</b>. End If.</li>
-        </ol>
-        <h3>3. Automation</h3>
+        <h3>1. Add the shortcut</h3>
+        <a className="btn dark" href="KanjiLock.shortcut" style={{ display: 'block', textAlign: 'center' }}>Add “KanjiLock” to Shortcuts</a>
+        <p className="muted small">
+          If it opens as a blank page instead, open this app's address in Safari and tap the button there. Keep the name “{s.shortcutName}”.
+        </p>
+        <h3>2. Create the automation</h3>
         <ol className="steps">
           <li>Shortcuts → Automation → <b>+</b> → <b>App</b>. Choose the distracting apps, select <b>Is Opened</b>, and <b>Run Immediately</b>.</li>
-          <li>Action: <b>Run Shortcut</b> → KanjiLock Gate. Turn off <b>Notify When Run</b>.</li>
+          <li>Next → <b>KanjiLock</b> (under My Shortcuts). Turn off <b>Notify When Run</b>.</li>
+        </ol>
+        <h3>3. Test it</h3>
+        <ol className="steps">
+          <li>Go to the Time tab and unlock 1 minute. Shortcuts opens briefly, then you can come back.</li>
+          <li>Open a blocked app: it stays open. After the minute is up, it sends you to the Home Screen.</li>
         </ol>
         <p className="muted small">
-          Unlock once from the Time tab to create the file. The gate checks when an app is opened, so an app that is already open stays open until you leave it.
+          iOS doesn't let apps install automations, so step 2 has to be done by hand. The check runs when an app is opened, so an app that's already open stays open until you leave it.
         </p>
         <label className="field">
           <span>Unlock shortcut name</span>

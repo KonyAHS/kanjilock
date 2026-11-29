@@ -69,7 +69,7 @@ export function Time({ goSetup }: { goSetup: () => void }) {
             <div className="muted small">until {new Date(s.unlock.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
           </div>
           <div className="row" style={{ marginTop: 12 }}>
-            <button className="btn" style={{ flex: 1 }} onClick={() => go(shortcutUrl(left / 60000))}>Resend to Shortcuts</button>
+            <button className="btn" style={{ flex: 1 }} onClick={() => go(shortcutUrl(s.unlock!.until))}>Resend to Shortcuts</button>
             <button className="btn dark" style={{ flex: 1 }} onClick={async () => go(await endUnlock())}>Lock now</button>
           </div>
           <div className="muted small" style={{ marginTop: 8 }}>Locking early gives back the unused whole minutes.</div>

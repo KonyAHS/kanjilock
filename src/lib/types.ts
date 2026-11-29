@@ -73,7 +73,7 @@ export const DEFAULT_SETTINGS: Settings = {
   maxDebt: 30,
   rolloverHour: 4,
   prefetchDays: 3,
-  shortcutName: 'KanjiLock Unlock',
+  shortcutName: 'KanjiLock',
   strictOrder: true,
   leniency: 1,
   mistakesAllowed: 2,
