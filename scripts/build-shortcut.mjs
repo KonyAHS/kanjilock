@@ -48,14 +48,26 @@ const HAS_VALUE = 100;
 const NO_VALUE = 101;
 const GREATER_THAN = 2;
 
+// On My iPhone → Shortcuts. Both file actions need it spelled out or Get File can't find the folder.
+const FOLDER = {
+  fileLocation: {
+    WFFileLocationType: 'LocalStorage',
+    fileProviderDomainID: 'com.apple.FileProvider.LocalStorage',
+    relativeSubpath: 'Shortcuts',
+  },
+  filename: 'Shortcuts',
+  displayName: 'Shortcuts',
+};
+
 const save = act('documentpicker.save', {
+  WFFolder: FOLDER,
   WFInput: att(SHORTCUT_INPUT),
   WFAskWhereToSave: false,
   WFSaveFileOverwrite: true,
-  WFFileDestinationPath: text(FILE),
+  WFFileDestinationPath: FILE,
 });
 
-const getFile = act('documentpicker.open', { WFGetFilePath: text(FILE), WFFileErrorIfNotFound: false, WFShowFilePicker: false }, true);
+const getFile = act('documentpicker.open', { WFFile: FOLDER, WFGetFilePath: FILE, WFFileErrorIfNotFound: false, WFShowFilePicker: false }, true);
 const getDates = act('detect.date', {}, true);
 P(getDates).WFInput = att(output(getFile, 'File'));
 const since = act('gettimebetweendates', { WFTimeUntilUnit: 'Seconds' }, true);

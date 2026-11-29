@@ -44,7 +44,7 @@
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>GroupingIdentifier</key>
-				<string>F7201A60-51A5-45E1-903A-5904083717F7</string>
+				<string>D296009C-4924-4229-B739-49AEC96FF382</string>
 				<key>WFControlFlowMode</key>
 				<integer>0</integer>
 				<key>WFCondition</key>
@@ -71,6 +71,22 @@
 			<string>is.workflow.actions.documentpicker.save</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
+				<key>WFFolder</key>
+				<dict>
+					<key>fileLocation</key>
+					<dict>
+						<key>WFFileLocationType</key>
+						<string>LocalStorage</string>
+						<key>fileProviderDomainID</key>
+						<string>com.apple.FileProvider.LocalStorage</string>
+						<key>relativeSubpath</key>
+						<string>Shortcuts</string>
+					</dict>
+					<key>filename</key>
+					<string>Shortcuts</string>
+					<key>displayName</key>
+					<string>Shortcuts</string>
+				</dict>
 				<key>WFInput</key>
 				<dict>
 					<key>Value</key>
@@ -86,17 +102,7 @@
 				<key>WFSaveFileOverwrite</key>
 				<true/>
 				<key>WFFileDestinationPath</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>string</key>
-						<string>kanjilock.txt</string>
-						<key>attachmentsByRange</key>
-						<dict/>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenString</string>
-				</dict>
+				<string>kanjilock.txt</string>
 			</dict>
 		</dict>
 		<dict>
@@ -105,7 +111,7 @@
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>GroupingIdentifier</key>
-				<string>F7201A60-51A5-45E1-903A-5904083717F7</string>
+				<string>D296009C-4924-4229-B739-49AEC96FF382</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 			</dict>
@@ -115,24 +121,30 @@
 			<string>is.workflow.actions.documentpicker.open</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
-				<key>WFGetFilePath</key>
+				<key>WFFile</key>
 				<dict>
-					<key>Value</key>
+					<key>fileLocation</key>
 					<dict>
-						<key>string</key>
-						<string>kanjilock.txt</string>
-						<key>attachmentsByRange</key>
-						<dict/>
+						<key>WFFileLocationType</key>
+						<string>LocalStorage</string>
+						<key>fileProviderDomainID</key>
+						<string>com.apple.FileProvider.LocalStorage</string>
+						<key>relativeSubpath</key>
+						<string>Shortcuts</string>
 					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenString</string>
+					<key>filename</key>
+					<string>Shortcuts</string>
+					<key>displayName</key>
+					<string>Shortcuts</string>
 				</dict>
+				<key>WFGetFilePath</key>
+				<string>kanjilock.txt</string>
 				<key>WFFileErrorIfNotFound</key>
 				<false/>
 				<key>WFShowFilePicker</key>
 				<false/>
 				<key>UUID</key>
-				<string>DD6DC619-770A-49DC-913D-15AF2425873C</string>
+				<string>90B09879-4659-425E-BA8C-1731E4C95A1D</string>
 			</dict>
 		</dict>
 		<dict>
@@ -141,7 +153,7 @@
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>72C6EB21-C362-4FD2-8431-E2687B031EA3</string>
+				<string>EAC21B24-91CF-4976-809F-1071D3F613BB</string>
 				<key>WFInput</key>
 				<dict>
 					<key>Value</key>
@@ -149,7 +161,7 @@
 						<key>Type</key>
 						<string>ActionOutput</string>
 						<key>OutputUUID</key>
-						<string>DD6DC619-770A-49DC-913D-15AF2425873C</string>
+						<string>90B09879-4659-425E-BA8C-1731E4C95A1D</string>
 						<key>OutputName</key>
 						<string>File</string>
 					</dict>
@@ -164,7 +176,7 @@
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>GroupingIdentifier</key>
-				<string>13398E73-8300-446E-96C6-4DDE1010A46B</string>
+				<string>B8DBDEB3-02B4-497B-9FDF-79C64D683488</string>
 				<key>WFControlFlowMode</key>
 				<integer>0</integer>
 				<key>WFCondition</key>
@@ -180,7 +192,7 @@
 							<key>Type</key>
 							<string>ActionOutput</string>
 							<key>OutputUUID</key>
-							<string>72C6EB21-C362-4FD2-8431-E2687B031EA3</string>
+							<string>EAC21B24-91CF-4976-809F-1071D3F613BB</string>
 							<key>OutputName</key>
 							<string>Dates</string>
 						</dict>
@@ -221,7 +233,7 @@
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>GroupingIdentifier</key>
-				<string>13398E73-8300-446E-96C6-4DDE1010A46B</string>
+				<string>B8DBDEB3-02B4-497B-9FDF-79C64D683488</string>
 				<key>WFControlFlowMode</key>
 				<integer>2</integer>
 			</dict>
@@ -234,7 +246,7 @@
 				<key>WFTimeUntilUnit</key>
 				<string>Seconds</string>
 				<key>UUID</key>
-				<string>5E48333A-CC16-4390-BA67-8AE8BE408163</string>
+				<string>B380F658-3462-4718-A4DF-AAEF22D3130A</string>
 				<key>WFTimeUntilFromDate</key>
 				<dict>
 					<key>Value</key>
@@ -248,7 +260,7 @@
 								<key>Type</key>
 								<string>ActionOutput</string>
 								<key>OutputUUID</key>
-								<string>72C6EB21-C362-4FD2-8431-E2687B031EA3</string>
+								<string>EAC21B24-91CF-4976-809F-1071D3F613BB</string>
 								<key>OutputName</key>
 								<string>Dates</string>
 							</dict>
@@ -283,7 +295,7 @@
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>GroupingIdentifier</key>
-				<string>49D5932C-D83D-4773-B993-D8C2DC0EDC56</string>
+				<string>647CB870-F382-4DC2-8AD0-AE54F4848903</string>
 				<key>WFControlFlowMode</key>
 				<integer>0</integer>
 				<key>WFCondition</key>
@@ -299,7 +311,7 @@
 							<key>Type</key>
 							<string>ActionOutput</string>
 							<key>OutputUUID</key>
-							<string>5E48333A-CC16-4390-BA67-8AE8BE408163</string>
+							<string>B380F658-3462-4718-A4DF-AAEF22D3130A</string>
 							<key>OutputName</key>
 							<string>Time Between Dates</string>
 						</dict>
@@ -336,7 +348,7 @@
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>GroupingIdentifier</key>
-				<string>49D5932C-D83D-4773-B993-D8C2DC0EDC56</string>
+				<string>647CB870-F382-4DC2-8AD0-AE54F4848903</string>
 				<key>WFControlFlowMode</key>
 				<integer>2</integer>
 			</dict>
@@ -347,7 +359,7 @@
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>GroupingIdentifier</key>
-				<string>F7201A60-51A5-45E1-903A-5904083717F7</string>
+				<string>D296009C-4924-4229-B739-49AEC96FF382</string>
 				<key>WFControlFlowMode</key>
 				<integer>2</integer>
 			</dict>
