@@ -17,7 +17,9 @@ interface Entry { item: Item; phase: Phase; schedule: boolean; key: number }
 let keySeq = 0;
 const entry = (item: Item, phase: Phase, schedule: boolean): Entry => ({ item, phase, schedule, key: ++keySeq });
 
-function buildQueue(items: Item[]): Entry[] {
+function buildQueue(items: Item[], drill: boolean): Entry[] {
+  // A drill re-practices words from memory without touching their schedule.
+  if (drill) return items.map((it) => entry(it, 'recall', false));
   const now: Entry[] = [];
   const later: Entry[] = [];
   for (const it of items) {
@@ -55,11 +57,13 @@ interface Props {
   title: string;
   onExit: () => void;
   onMore?: () => void;
+  /** Practice without updating the writing schedule. */
+  drill?: boolean;
 }
 
-export function Session({ items, title, onExit, onMore }: Props) {
+export function Session({ items, title, onExit, onMore, drill = false }: Props) {
   const { settings } = useStore();
-  const [queue, setQueue] = useState<Entry[]>(() => buildQueue(items));
+  const [queue, setQueue] = useState<Entry[]>(() => buildQueue(items, drill));
   const [idx, setIdx] = useState(0);
   const [earned, setEarned] = useState(0);
   const [stats, setStats] = useState({ pass: 0, fail: 0 });

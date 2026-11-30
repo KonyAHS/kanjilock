@@ -60,6 +60,16 @@ export function reviewAhead(items: Iterable<Item>, today: DayKey, limit: number)
     .slice(0, limit);
 }
 
+/** Items already written today, in random order — for drilling them again. */
+export function writtenToday(items: Iterable<Item>, today: DayKey): Item[] {
+  const out = [...items].filter((i) => i.lastReviewed === today && !i.suspended);
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 /** Applies a writing result to the schedule. `hard` = passed with mistakes. */
 export function applyReview(item: Item, pass: boolean, hard: boolean, today: DayKey): Item {
   let ivl: number;

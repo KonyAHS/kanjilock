@@ -34,7 +34,7 @@ function nextBatch(): Item[] {
 export function App() {
   const s = useStore();
   const [tab, setTab] = useState<Tab>('home');
-  const [session, setSession] = useState<{ items: Item[]; title: string; n: number } | null>(null);
+  const [session, setSession] = useState<{ items: Item[]; title: string; n: number; drill?: boolean } | null>(null);
 
   useEffect(() => {
     Promise.all([loadKanjiData().catch(() => null), init()]).then(() => autoSync());
@@ -49,7 +49,7 @@ export function App() {
 
   if (!s.ready) return <div className="app"><div className="empty"><span className="jp">字</span></div></div>;
 
-  const start = (items: Item[], title: string) => items.length && setSession({ items, title, n: Date.now() });
+  const start = (items: Item[], title: string, drill = false) => items.length && setSession({ items, title, drill, n: Date.now() });
 
   if (session) {
     const more = nextBatch();
@@ -59,6 +59,7 @@ export function App() {
           key={session.n}
           items={session.items}
           title={session.title}
+          drill={session.drill}
           onExit={() => setSession(null)}
           onMore={more.length ? () => start(nextBatch(), 'Extra practice') : undefined}
         />

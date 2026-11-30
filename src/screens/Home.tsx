@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { IconChevron, IconPlus } from '../components/icons';
 import { dayKeyOf, diffDays, formatMinutes } from '../lib/date';
 import { cachedChars, kanjiIn } from '../lib/kanjivg';
-import { planDay, reviewAhead, upcoming, type Candidate, type Reason } from '../lib/scheduler';
+import { planDay, reviewAhead, upcoming, writtenToday, type Candidate, type Reason } from '../lib/scheduler';
 import { spendable, today, useStore } from '../lib/store';
 import type { Item } from '../lib/types';
 import { itemMeaning } from './Session';
@@ -15,7 +15,7 @@ export const REASON_LABEL: Record<Reason, string> = {
 };
 
 interface Props {
-  start: (items: Item[], title: string) => void;
+  start: (items: Item[], title: string, drill?: boolean) => void;
   goLibrary: () => void;
   goTime: () => void;
   goSettings: () => void;
@@ -26,6 +26,7 @@ export function Home({ start, goLibrary, goTime, goSettings }: Props) {
   const t = today();
   const plan = useMemo(() => planDay(s.items.values(), t, s.settings.dailyCount), [s.items, t, s.settings.dailyCount]);
   const ahead = useMemo(() => reviewAhead(s.items.values(), t, s.settings.dailyCount), [s.items, t, s.settings.dailyCount]);
+  const drillable = useMemo(() => writtenToday(s.items.values(), t), [s.items, t]);
   const offline = useOfflineStatus();
   const total = plan.doneToday + plan.core.length;
   const allDone = plan.core.length === 0;
@@ -79,10 +80,17 @@ export function Home({ start, goLibrary, goTime, goSettings }: Props) {
         </div>
       )}
 
-      {(allDone || plan.more.length > 0) && s.items.size > 0 && (
+      {(allDone || plan.more.length > 0 || drillable.length > 0) && s.items.size > 0 && (
         <div className="card">
           <h3>Extra practice</h3>
           <ul className="list">
+            {drillable.length > 0 && (
+              <ExtraRow
+                title="Drill today's words"
+                sub={`Write the ${drillable.length} ${drillable.length === 1 ? 'word' : 'words'} from today again · doesn't change their schedule`}
+                onClick={() => start(writtenToday(s.items.values(), t), "Today's drill", true)}
+              />
+            )}
             {plan.more.length > 0 && (
               <ExtraRow
                 title="More due words"
