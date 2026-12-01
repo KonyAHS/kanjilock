@@ -30,3 +30,6 @@ export const IconChevron = () => (
 export const IconLock = () => (
   <svg viewBox="0 0 24 24" {...P}><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></svg>
 );
+export const IconNote = () => (
+  <svg viewBox="0 0 24 24" {...P}><path d="M6 3.5h9l3.5 3.5v13.5H6z" /><path d="M15 3.5V7h3.5M9 11h6M9 14.5h6M9 18h3.5" /></svg>
+);

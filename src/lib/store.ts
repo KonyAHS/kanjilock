@@ -4,7 +4,7 @@ import { db, kvGet, kvSet } from './db';
 import { dayKeyOf } from './date';
 import { kanjiIn, prefetchChars } from './kanjivg';
 import { applyReview, upcoming } from './scheduler';
-import { DEFAULT_SETTINGS, type Item, type LedgerEntry, type Settings, type UnlockState } from './types';
+import { DEFAULT_SETTINGS, type Item, type LedgerEntry, type Review, type Settings, type UnlockState } from './types';
 
 export interface State {
   ready: boolean;
@@ -17,6 +17,8 @@ export interface State {
   lastImport: number | null;
   now: number;
   day: string;
+  /** Memory notes, keyed by kanji. */
+  notes: Map<string, string>;
 }
 
 let state: State = {
@@ -29,6 +31,7 @@ let state: State = {
   lastImport: null,
   now: Date.now(),
   day: '',
+  notes: new Map(),
 };
 const listeners = new Set<() => void>();
 
@@ -48,12 +51,13 @@ export const today = () => dayKeyOf(Date.now(), state.settings.rolloverHour);
 
 export async function init() {
   const d = await db();
-  const [items, settings, unlock, ledger, lastImport] = await Promise.all([
+  const [items, settings, unlock, ledger, lastImport, notes] = await Promise.all([
     d.getAll('items'),
     kvGet<Partial<Settings>>('settings'),
     kvGet<UnlockState | null>('unlock'),
     d.getAll('ledger'),
     kvGet<number>('lastImport'),
+    d.getAll('notes'),
   ]);
   const s = { ...DEFAULT_SETTINGS, ...settings };
   if (s.shortcutName === 'KanjiLock Unlock') s.shortcutName = DEFAULT_SETTINGS.shortcutName;
@@ -69,6 +73,7 @@ export async function init() {
       .reduce((a, e) => a + e.minutes, 0),
     lastImport: lastImport ?? null,
     day: t,
+    notes: new Map(notes.map((n) => [n.char, n.text])),
   });
   navigator.storage?.persist?.().catch(() => {});
   setInterval(() => {
@@ -271,13 +276,29 @@ export async function importBackup(file: File) {
   location.reload();
 }
 
+/** Practice results for one study day, oldest first. */
+export async function reviewsOn(day: string): Promise<Review[]> {
+  const list = await (await db()).getAllFromIndex('reviews', 'day', day);
+  return list.sort((a, b) => a.ts - b.ts);
+}
+
 // ---------- Mnemonic notes ----------
 
-export async function getNote(char: string) {
-  return (await (await db()).get('notes', char))?.text ?? '';
-}
+export const getNote = (char: string) => state.notes.get(char) ?? '';
+
 export async function setNote(char: string, text: string) {
+  const clean = text.trim();
+  if (clean === getNote(char).trim()) return;
   const d = await db();
-  if (text.trim()) await d.put('notes', { char, text });
-  else await d.delete('notes', char);
+  const notes = new Map(state.notes);
+  if (clean) {
+    await d.put('notes', { char, text });
+    notes.set(char, text);
+  } else {
+    await d.delete('notes', char);
+    notes.delete(char);
+  }
+  set({ notes });
+  // Keep the reminder server's copy of the notes current.
+  import('./push').then((m) => m.syncReminders()).catch(() => {});
 }

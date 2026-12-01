@@ -1,21 +1,24 @@
-import { useEffect, useState } from 'react';
-import { IconBook, IconClock, IconGear, IconToday } from './components/icons';
+import { useCallback, useEffect, useState } from 'react';
+import { IconBook, IconClock, IconGear, IconNote, IconToday } from './components/icons';
 import { ToastHost } from './components/ui';
 import { autoSync } from './lib/ankiServer';
 import { loadKanjiData } from './lib/kanjidata';
+import { syncReminders } from './lib/push';
 import { planDay, reviewAhead } from './lib/scheduler';
 import { getState, init, today, useStore } from './lib/store';
 import type { Item } from './lib/types';
 import { Home } from './screens/Home';
+import { Learned } from './screens/Learned';
 import { Library } from './screens/Library';
 import { Session } from './screens/Session';
 import { Settings } from './screens/Settings';
 import { Time } from './screens/Time';
 
-type Tab = 'home' | 'library' | 'time' | 'settings';
+type Tab = 'home' | 'learned' | 'library' | 'time' | 'settings';
 
 const TABS: { id: Tab; label: string; icon: () => JSX.Element }[] = [
   { id: 'home', label: 'Today', icon: IconToday },
+  { id: 'learned', label: 'Learned', icon: IconNote },
   { id: 'library', label: 'Kanji', icon: IconBook },
   { id: 'time', label: 'Time', icon: IconClock },
   { id: 'settings', label: 'Settings', icon: IconGear },
@@ -35,9 +38,32 @@ export function App() {
   const s = useStore();
   const [tab, setTab] = useState<Tab>('home');
   const [session, setSession] = useState<{ items: Item[]; title: string; n: number; drill?: boolean } | null>(null);
+  const [noteChar, setNoteChar] = useState<string | null>(null);
+  const clearNoteChar = useCallback(() => setNoteChar(null), []);
+
+  // A tapped reminder opens its kanji: via the URL when the app wasn't running, or a message when it was.
+  useEffect(() => {
+    const open = (key: string) => {
+      if (!key) return;
+      // An open writing session stays; the kanji shows once it's closed.
+      setTab('learned');
+      setNoteChar(key);
+    };
+    const m = location.hash.match(/^#note=(.+)$/);
+    if (m) {
+      open(decodeURIComponent(m[1]));
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    const onMsg = (e: MessageEvent) => e.data?.type === 'open-note' && open(String(e.data.key ?? ''));
+    navigator.serviceWorker?.addEventListener('message', onMsg);
+    return () => navigator.serviceWorker?.removeEventListener('message', onMsg);
+  }, []);
 
   useEffect(() => {
-    Promise.all([loadKanjiData().catch(() => null), init()]).then(() => autoSync());
+    Promise.all([loadKanjiData().catch(() => null), init()]).then(() => {
+      autoSync();
+      syncReminders(5000);
+    });
     const onVisible = () => document.visibilityState === 'visible' && getState().ready && autoSync();
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
@@ -74,6 +100,7 @@ export function App() {
         {tab === 'home' && (
           <Home start={start} goLibrary={() => setTab('library')} goTime={() => setTab('time')} goSettings={() => setTab('settings')} />
         )}
+        {tab === 'learned' && <Learned start={start} openChar={noteChar} onOpened={clearNoteChar} />}
         {tab === 'library' && <Library start={start} />}
         {tab === 'time' && <Time goSetup={() => { location.hash = 'lock-setup'; setTab('settings'); }} />}
         {tab === 'settings' && <Settings />}

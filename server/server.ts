@@ -10,6 +10,8 @@
 //   ANKI_PROFILE_DIR  directory containing collection.anki2 (required for /api/anki)
 //   ANKICONNECT_URL   e.g. http://host.docker.internal:8765 (optional; enables sync)
 //   SYNC_MIN_GAP_S    minimum seconds between AnkiWeb syncs (default 60)
+//   DATA_DIR          writable directory for push reminders (default ./data)
+//   PUSH_SUBJECT      contact URL push services require (never emailed) (default https://github.com/KonyAHS/kanjilock)
 
 import { execFile } from 'node:child_process';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -20,6 +22,7 @@ import { basename, extname, join, normalize, resolve, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { gzipSync } from 'node:zlib';
 import { readCollection } from '../src/lib/ankiRead.ts';
+import { PushService } from './push.ts';
 
 const PORT = Number(process.env.PORT ?? 3005);
 const HOST = process.env.HOST ?? '0.0.0.0';
@@ -29,6 +32,12 @@ const ANKICONNECT = process.env.ANKICONNECT_URL ?? '';
 const SYNC_MIN_GAP = Number(process.env.SYNC_MIN_GAP_S ?? 60) * 1000;
 
 const log = (...a: unknown[]) => console.log(new Date().toISOString(), ...a);
+
+const push = new PushService(resolve(process.env.DATA_DIR ?? 'data'), process.env.PUSH_SUBJECT ?? 'https://github.com/KonyAHS/kanjilock', log);
+const pushReady = push.init().then(
+  () => true,
+  (e) => (log('push disabled:', e instanceof Error ? e.message : e), false),
+);
 
 // ---------------- Anki ----------------
 
@@ -216,13 +225,41 @@ async function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: 
   createReadStream(file).pipe(res);
 }
 
+async function readJson(req: IncomingMessage, limit = 2 * 1024 * 1024): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const c of req) {
+    size += (c as Buffer).length;
+    if (size > limit) throw new Error('Body too large');
+    chunks.push(c as Buffer);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+}
+
+async function handlePush(req: IncomingMessage, res: ServerResponse, action: string) {
+  if (!(await pushReady)) return sendJson(req, res, 503, { error: 'Reminders are not available on this server.' });
+  if (action === 'key') return sendJson(req, res, 200, { publicKey: push.publicKey });
+  if (req.method !== 'POST') return res.writeHead(405).end();
+  const body = (await readJson(req)) as { endpoint?: string };
+  try {
+    if (action === 'subscribe') return sendJson(req, res, 200, await push.upsert(body));
+    if (action === 'unsubscribe') return (await push.remove(body.endpoint), sendJson(req, res, 200, { ok: true }));
+    if (action === 'test') return (await push.test(body.endpoint), sendJson(req, res, 200, { ok: true }));
+  } catch (e) {
+    return sendJson(req, res, 400, { error: e instanceof Error ? e.message : String(e) });
+  }
+  res.writeHead(404).end();
+}
+
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
   // Works whether the app is mounted at / or under a path prefix.
   const api = url.pathname.match(/\/api\/(status|anki)$/)?.[1];
   const media = url.pathname.match(/\/api\/media\/([^/]+)$/)?.[1];
+  const pushAction = url.pathname.match(/\/api\/push\/(key|subscribe|unsubscribe|test)$/)?.[1];
   try {
     if (media) return await serveMedia(req, res, media);
+    if (pushAction) return await handlePush(req, res, pushAction);
     if (api === 'status') {
       return sendJson(req, res, 200, {
         ok: true,

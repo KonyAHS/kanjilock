@@ -1,17 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { kanjiInfo, shortMeaning } from '../lib/kanjidata';
-import { getNote, setNote } from '../lib/store';
 import type { KanjiStrokes } from '../lib/types';
+import { NoteField } from './NoteField';
 import { StrokeView } from './StrokeView';
 
 /** Kanji card: stroke-order animation, components, readings, and the user's own memory note. */
 export function KanjiDetail({ char, data }: { char: string; data: KanjiStrokes | null | undefined }) {
   const info = kanjiInfo(char);
   const [replay, setReplay] = useState(0);
-  const [note, setNoteText] = useState('');
-  useEffect(() => {
-    getNote(char).then(setNoteText);
-  }, [char]);
 
   return (
     <div>
@@ -58,13 +54,7 @@ export function KanjiDetail({ char, data }: { char: string; data: KanjiStrokes |
       </div>
       <label className="field">
         <span>My note</span>
-        <textarea
-          className="input"
-          placeholder="How you remember this one"
-          value={note}
-          onChange={(e) => setNoteText(e.target.value)}
-          onBlur={() => setNote(char, note)}
-        />
+        <NoteField key={char} char={char} />
       </label>
     </div>
   );

@@ -63,6 +63,13 @@ export interface Settings {
   /** Per-notetype field mapping remembered between imports. */
   ankiMappings: Record<string, FieldMapping>;
   ankiDecks: string[] | null;
+  /** Push one of the user's kanji notes every so often. */
+  reminders: boolean;
+  /** Average minutes between reminders. */
+  reminderEvery: number;
+  /** Local hours [quietFrom, quietTo) without reminders. */
+  quietFrom: number;
+  quietTo: number;
 }
 
 export interface FieldMapping {
@@ -86,6 +93,10 @@ export const DEFAULT_SETTINGS: Settings = {
   speak: true,
   ankiMappings: {},
   ankiDecks: null,
+  reminders: false,
+  reminderEvery: 120,
+  quietFrom: 23,
+  quietTo: 8,
 };
 
 export type LedgerKind = 'earn' | 'spend' | 'refund' | 'adjust';

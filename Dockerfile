@@ -8,13 +8,14 @@ RUN npm run build:web
 
 # Runtime: Node serves the PWA and the read-only Anki API
 FROM node:26-alpine
-RUN apk add --no-cache ffmpeg
+RUN apk add --no-cache ffmpeg && mkdir /data && chown 1000:1000 /data
 WORKDIR /app
 ENV NODE_ENV=production \
     NODE_NO_WARNINGS=1 \
     PORT=3005 \
     DIST=/app/dist \
-    ANKI_PROFILE_DIR=/anki
+    ANKI_PROFILE_DIR=/anki \
+    DATA_DIR=/data
 COPY --from=build /app/dist ./dist
 COPY server ./server
 COPY src/lib/ankiRead.ts src/lib/ankiCore.ts src/lib/date.ts src/lib/types.ts ./src/lib/

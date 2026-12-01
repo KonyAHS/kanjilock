@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { IconBack, IconSpeaker } from '../components/icons';
 import { KanjiDetail } from '../components/KanjiDetail';
+import { NoteInline } from '../components/NoteField';
 import { StrokeView } from '../components/StrokeView';
 import { useStrokes } from '../components/ui';
 import { FreePad, WritingPad, type PadResult } from '../components/WritingPad';
@@ -18,8 +19,8 @@ let keySeq = 0;
 const entry = (item: Item, phase: Phase, schedule: boolean): Entry => ({ item, phase, schedule, key: ++keySeq });
 
 function buildQueue(items: Item[], drill: boolean): Entry[] {
-  // A drill re-practices words from memory without touching their schedule.
-  if (drill) return items.map((it) => entry(it, 'recall', false));
+  // A drill re-practices words without touching their schedule (tracing first if never written).
+  if (drill) return items.flatMap((it) => (it.reps === 0 ? [entry(it, 'trace', false), entry(it, 'recall', false)] : [entry(it, 'recall', false)]));
   const now: Entry[] = [];
   const later: Entry[] = [];
   for (const it of items) {
@@ -344,17 +345,20 @@ function ResultPanel({ item, pass, results, chars, strokes, trace, onNext }: {
           const reading = (info?.on || info?.kun || '').split('、')[0];
           const r = results[i];
           return (
-            <div className="krow" key={i}>
-              <span className="big">{c}</span>
-              <span className="mini">{strokes[c] && <StrokeView data={strokes[c]!} colored />}</span>
-              <span className="info">
-                <span className="r jp">{reading}</span>
-                {info && <span className="pill">{shortMeaning(info.meaning)}</span>}
-                <div className="m">
-                  {strokes[c]?.strokes.length ?? info?.strokes ?? '?'} strokes
-                  {r && !trace ? ` · ${r.grade ? GRADE_LABEL[r.grade] : r.revealed ? 'shown' : r.mistakes === 0 ? 'no mistakes' : `${r.mistakes} mistake${r.mistakes > 1 ? 's' : ''}`}` : ''}
-                </div>
-              </span>
+            <div key={i} className="kblock">
+              <div className="krow">
+                <span className="big">{c}</span>
+                <span className="mini">{strokes[c] && <StrokeView data={strokes[c]!} colored />}</span>
+                <span className="info">
+                  <span className="r jp">{reading}</span>
+                  {info && <span className="pill">{shortMeaning(info.meaning)}</span>}
+                  <div className="m">
+                    {strokes[c]?.strokes.length ?? info?.strokes ?? '?'} strokes
+                    {r && !trace ? ` · ${r.grade ? GRADE_LABEL[r.grade] : r.revealed ? 'shown' : r.mistakes === 0 ? 'no mistakes' : `${r.mistakes} mistake${r.mistakes > 1 ? 's' : ''}`}` : ''}
+                  </div>
+                </span>
+              </div>
+              <NoteInline char={c} />
             </div>
           );
         })}

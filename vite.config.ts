@@ -27,6 +27,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Push reminders (public/push-sw.js).
+        importScripts: ['push-sw.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,json,wasm}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallbackDenylist: [/\/api\//, /\.shortcut$/],

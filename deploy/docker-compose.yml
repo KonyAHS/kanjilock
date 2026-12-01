@@ -21,5 +21,10 @@ services:
       SYNC_MIN_GAP_S: "60"
     volumes:
       - "/path/to/Anki2/User 1:/anki:ro"
+      # Push reminder keys, subscription and notes.
+      - kanjilock-data:/data
     ports:
       - "127.0.0.1:3005:3005"
+
+volumes:
+  kanjilock-data:

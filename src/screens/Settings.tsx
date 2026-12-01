@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Stepper, toast } from '../components/ui';
 import { loadKanjiData } from '../lib/kanjidata';
 import { cachedChars, prefetchChars } from '../lib/kanjivg';
+import { disableReminders, enableReminders, pushSupported, sendTestReminder, syncReminders } from '../lib/push';
 import { exportBackup, importBackup, prefetchUpcoming, updateSettings, useStore } from '../lib/store';
+import type { Settings as SettingsT } from '../lib/types';
 import { AnkiImport } from './AnkiImport';
 
 export function Settings() {
@@ -85,6 +87,8 @@ export function Settings() {
         </Row>
       </div>
 
+      <Reminders />
+
       <div className="card" id="lock-setup">
         <h2>Lock setup (iPhone)</h2>
         <p>
@@ -148,6 +152,85 @@ export function Settings() {
         Stroke data: <a href="https://kanjivg.tagaini.net" style={{ color: 'inherit' }}>KanjiVG</a> (CC BY-SA 3.0).
         Kanji dictionary: KANJIDIC2 by EDRDG (CC BY-SA 4.0).
       </p>
+    </div>
+  );
+}
+
+const EVERY = [30, 60, 90, 120, 180, 240, 360, 480];
+const fmtEvery = (m: number) => (m < 60 ? `${m} min` : `${m / 60} h`);
+
+function Reminders() {
+  const { settings: s, notes } = useStore();
+  const [busy, setBusy] = useState(false);
+  const supported = pushSupported();
+
+  const change = async (patch: Partial<SettingsT>) => {
+    await updateSettings(patch);
+    syncReminders(300);
+  };
+
+  const run = async (fn: () => Promise<unknown>, done?: string) => {
+    setBusy(true);
+    try {
+      await fn();
+      if (done) toast(done);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const idx = Math.max(0, EVERY.indexOf(s.reminderEvery));
+
+  return (
+    <div className="card">
+      <h2>Reminders</h2>
+      <p>
+        Every so often, get one of your kanji notes as a notification, so the stories stick. Tap it to open the kanji.
+        {notes.size === 0 && ' Add notes in the Learned tab or after writing a kanji.'}
+      </p>
+      {!supported ? (
+        <p className="muted small">
+          Notifications need KanjiLock opened from the Home Screen (Share → Add to Home Screen), served by the KanjiLock server.
+        </p>
+      ) : (
+        <>
+          <label className="setting-row">
+            <span>
+              <div className="label">Send me my notes</div>
+              <div className="hint">{notes.size} {notes.size === 1 ? 'note' : 'notes'} to pick from</div>
+            </span>
+            <input
+              type="checkbox"
+              checked={s.reminders}
+              disabled={busy}
+              onChange={(e) =>
+                e.target.checked
+                  ? run(enableReminders, 'Reminders on')
+                  : run(disableReminders, 'Reminders off')
+              }
+              style={{ width: 22, height: 22, accentColor: 'var(--accent)' }}
+            />
+          </label>
+          {s.reminders && (
+            <>
+              <Row label="About every" hint="The exact time varies a little">
+                <Stepper value={idx} min={0} max={EVERY.length - 1} format={(i) => fmtEvery(EVERY[i])} onChange={(i) => change({ reminderEvery: EVERY[i] })} />
+              </Row>
+              <Row label="Quiet from" hint="No reminders at night">
+                <Stepper value={s.quietFrom} min={0} max={23} format={(v) => `${v}:00`} onChange={(v) => change({ quietFrom: v })} />
+              </Row>
+              <Row label="Quiet until">
+                <Stepper value={s.quietTo} min={0} max={23} format={(v) => `${v}:00`} onChange={(v) => change({ quietTo: v })} />
+              </Row>
+              <button className="btn sm" style={{ marginTop: 10 }} disabled={busy} onClick={() => run(sendTestReminder, 'Sent')}>
+                Send one now
+              </button>
+            </>
+          )}
+        </>
+      )}
     </div>
   );
 }
