@@ -1,8 +1,21 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<div align="center">
 
-# KanjiLock
+<img src="assets/icon.svg" alt="KanjiLock logo" width="112" height="112">
 
-A personal PWA for kanji handwriting practice that earns screen time. It follows your Anki schedule, so words you're reviewing in Anki come up for writing on the same days.
+# KanjiLock 漢字ロック
+
+**Write kanji to earn screen time.**<br>
+A handwriting practice PWA that follows your Anki schedule and locks your phone until you've done your writing.
+
+[![GitHub stars](https://img.shields.io/github/stars/KonyAHS/kanjilock?style=flat&logo=github&color=32534b)](https://github.com/KonyAHS/kanjilock/stargazers)
+[![TypeScript](https://img.shields.io/badge/TypeScript-React%20PWA-32534b?logo=typescript&logoColor=white)](#develop)
+[![Node](https://img.shields.io/badge/node-23.6%2B-32534b?logo=node.js&logoColor=white)](#server)
+[![Platform](https://img.shields.io/badge/platform-iOS%20Safari-c9a46c?logo=apple&logoColor=white)](#blocking-apps-on-ios)
+[![Last commit](https://img.shields.io/github/last-commit/KonyAHS/kanjilock?color=c9a46c)](https://github.com/KonyAHS/kanjilock/commits)
+
+[How it works](#how-it-works) · [Anki](#anki) · [Server](#server) · [Blocking apps](#blocking-apps-on-ios) · [Develop](#develop)
+
+</div>
 
 ## How it works
 
@@ -40,14 +53,28 @@ Either way, when Anki has rescheduled a card, KanjiLock follows Anki's date; oth
 | `DATA_DIR` | Writable folder for reminder keys, the push subscription and a copy of your notes (default `./data`, `/data` in Docker) |
 | `PUSH_SUBJECT` | Contact URL that push services require on each reminder; nothing is emailed (default `https://github.com/KonyAHS/kanjilock`) |
 
-Deploy on your server:
+<details>
+<summary><b>Deploy with Docker</b></summary>
+
+<br>
 
 ```sh
-cd deploy && docker compose up -d --build
+cd deploy
+ANKI_PROFILE_DIR="/path/to/Anki2/User 1" TZ=Europe/London docker compose up -d --build
+```
+
+The container listens on `127.0.0.1:3005`. iOS needs HTTPS for a Home Screen app with push, so put it behind a reverse proxy or, for example, [Tailscale Serve](https://tailscale.com/kb/1312/serve):
+
+```sh
 tailscale serve --bg --https=8450 http://127.0.0.1:3005
 ```
 
-Then open `https://your-server:8450` in Safari on the iPhone (with Tailscale on) and use Share → Add to Home Screen. The app keeps working offline when the server can't be reached.
+Then open the HTTPS address in Safari on your iPhone and use Share → Add to Home Screen. The app keeps working offline when the server can't be reached.
+
+</details>
+
+> [!WARNING]
+> The server has no login. Anyone who can reach it can read your Anki notes, so keep it on localhost or a private network such as a tailnet.
 
 ## Blocking apps on iOS
 
@@ -75,3 +102,7 @@ ANKI_PROFILE_DIR=/path/to/profile npm run serve
 
 - Stroke data: [KanjiVG](https://kanjivg.tagaini.net) © Ulrich Apel, CC BY-SA 3.0
 - Kanji dictionary: KANJIDIC2 © EDRDG, CC BY-SA 4.0, via [kanji-data](https://github.com/davidluzgouveia/kanji-data)
+
+## Contributing
+
+KanjiLock is made for my own use, but bug reports and suggestions are welcome.

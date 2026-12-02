@@ -14,13 +14,14 @@ services:
     tmpfs:
       - /tmp:size=256m
     environment:
-      # AnkiConnect inside the anki-desktop container (published on the host).
-      ANKICONNECT_URL: http://localhost:8765
+      # AnkiConnect on the machine running Anki (optional, triggers AnkiWeb sync).
+      ANKICONNECT_URL: ${ANKICONNECT_URL:-}
       # Study days are computed in local time (Anki rollover hour).
-      TZ: UTC
+      TZ: ${TZ:-UTC}
       SYNC_MIN_GAP_S: "60"
     volumes:
-      - "/path/to/Anki2/User 1:/anki:ro"
+      # Your Anki profile folder (the one containing collection.anki2).
+      - "${ANKI_PROFILE_DIR:?set ANKI_PROFILE_DIR}:/anki:ro"
       # Push reminder keys, subscription and notes.
       - kanjilock-data:/data
     ports:
