@@ -20,13 +20,19 @@ A handwriting practice PWA that follows your Anki schedule and locks your phone 
 
 ## How it works
 
-- **Today's set**: a few words per day (the number is up to you), picked in this order: words you missed in Anki today, words that are new in Anki today, words you added yourself, then words that are due.
-- **Writing**: each stroke is checked against KanjiVG data for shape, position, direction and order. New words go study → trace → write from memory. Words you miss come back at the end of the session and again the next day.
-- **Time**: each minute of active writing earns a set number of minutes (×3 by default; idle time doesn't count). You can unlock for 5/10/15/30 minutes or a custom amount, go into debt up to a limit you set, and lock early to get unused minutes back.
-- **Extra practice**: drilling the words you already wrote today (without changing their schedule), more due words, reviewing words ahead of schedule, or any Jōyō kanji or word you pick.
-- **Learned**: a tab listing the kanji and words you wrote today (or any earlier day), with the ones you missed marked. Tap a kanji to trace it or write it again without changing its schedule, or write them all. Each kanji has a memory note; your notes are also listed and searchable there, and a kanji's note shows up right after you write it in a session.
-- **Reminders**: with the server, KanjiLock can push one of your notes (with its kanji) every so often, outside quiet hours. Turn it on under Settings → Reminders, from the Home Screen app (iOS 16.4+). Tapping a reminder opens that kanji.
-- **Offline**: the app shell and kanji dictionary are precached. Stroke data for words due in the next N days (3 by default) is saved to IndexedDB, and you can also save all Jōyō kanji at once.
+**Today's set:** A daily set of words prioritized in order: words missed or new in Anki today, words you added, and due reviews.
+
+**Writing:** Strokes are checked for shape, position, direction, and order. New words go study → trace → write from memory; missed words come back at the end of the session and the next day.
+
+**Time:** Active writing earns unlock time. Unlock for any duration, borrow time up to a limit, and lock early to get unused minutes back.
+
+**Extra practice:** Drill today's words, work through more due or upcoming reviews, or practice any Jōyō kanji or word you pick.
+
+**Learned:** Review the kanji and words you've written by day, with missed ones marked, and re-practice them anytime. Includes searchable memory notes for each kanji, shown right after you write it.
+
+**Reminders:** Optional push notifications showing a kanji and its memory note outside quiet hours. Tap one to open that kanji.
+
+**Offline:** Upcoming words are saved automatically for offline use, with an option to download all Jōyō kanji at once.
 
 ## Anki
 
