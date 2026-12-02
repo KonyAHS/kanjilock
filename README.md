@@ -11,6 +11,7 @@ A handwriting practice PWA that follows your Anki schedule and locks your phone 
 [![TypeScript](https://img.shields.io/badge/TypeScript-React%20PWA-32534b?logo=typescript&logoColor=white)](#develop)
 [![Node](https://img.shields.io/badge/node-23.6%2B-32534b?logo=node.js&logoColor=white)](#server)
 [![Platform](https://img.shields.io/badge/platform-iOS%20Safari-c9a46c?logo=apple&logoColor=white)](#blocking-apps-on-ios)
+[![License](https://img.shields.io/badge/license-MIT-c9a46c)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/KonyAHS/kanjilock?color=c9a46c)](https://github.com/KonyAHS/kanjilock/commits)
 
 [How it works](#how-it-works) · [Anki](#anki) · [Server](#server) · [Blocking apps](#blocking-apps-on-ios) · [Develop](#develop)
@@ -63,6 +64,8 @@ cd deploy
 ANKI_PROFILE_DIR="/path/to/Anki2/User 1" TZ=Europe/London docker compose up -d --build
 ```
 
+Or put those variables in `deploy/.env` (git-ignored) and run plain `docker compose up -d --build`.
+
 The container listens on `127.0.0.1:3005`. iOS needs HTTPS for a Home Screen app with push, so put it behind a reverse proxy or, for example, [Tailscale Serve](https://tailscale.com/kb/1312/serve):
 
 ```sh
@@ -106,3 +109,7 @@ ANKI_PROFILE_DIR=/path/to/profile npm run serve
 ## Contributing
 
 KanjiLock is made for my own use, but bug reports and suggestions are welcome.
+
+## License
+
+[MIT](LICENSE). Stroke data and the kanji dictionary keep their own licenses (see [Credits](#credits)).
