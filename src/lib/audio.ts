@@ -18,16 +18,44 @@ function context() {
   return ctx;
 }
 
+/**
+ * Unlocks Web Audio. iOS only allows this inside a real user activation (pointerup, touchend,
+ * click, keydown; pointerdown and touchstart don't count), and only reliably once something
+ * has actually been started, so it also plays one silent sample.
+ */
+let unlocked = false;
+function unlock() {
+  try {
+    const c = context();
+    if (c.state !== 'running') void c.resume().catch(() => {});
+    if (!unlocked) {
+      const src = c.createBufferSource();
+      src.buffer = c.createBuffer(1, 1, 22050);
+      src.connect(c.destination);
+      src.start(0);
+      unlocked = true;
+    }
+  } catch {
+    /* no Web Audio */
+  }
+}
+
 // Any tap unlocks audio for later.
 if (typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', () => {
-    try {
-      const c = context();
-      if (c.state !== 'running') void c.resume();
-    } catch {
-      /* no Web Audio */
-    }
-  }, { passive: true, capture: true });
+  for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) {
+    window.addEventListener(ev, unlock, { passive: true, capture: true });
+  }
+  // Coming back to the app can leave the context suspended or "interrupted" (iOS).
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') unlocked = false;
+  });
+}
+
+/** Resumes the context, giving up after a moment (resume() can hang outside a gesture on iOS). */
+async function running(c: AudioContext) {
+  if (c.state === 'running') return true;
+  await Promise.race([c.resume().catch(() => {}), new Promise((r) => setTimeout(r, 300))]);
+  return (c.state as string) === 'running';
 }
 
 export const mediaUrl = (file: string) => new URL(`api/media/${encodeURIComponent(file)}`, document.baseURI).toString();
@@ -68,11 +96,21 @@ async function play(file: string | undefined, fallbackText: string) {
   }
   playing = null;
   window.speechSynthesis?.cancel();
-  const buf = file ? await load(file) : null;
+  if (!file) return speak(fallbackText);
+  // Usually still inside the tap here: resume now, before waiting for the clip.
+  unlock();
+  const buf = await load(file);
   if (token !== seq) return; // something else was played meanwhile
   if (!buf) return speak(fallbackText);
   const c = context();
-  if (c.state !== 'running') await c.resume().catch(() => {});
+  if (!(await running(c))) {
+    if (token !== seq) return;
+    // Web Audio is still locked: try a plain <audio> element (served from the cache), then the voice.
+    const ok = await new Audio(mediaUrl(file)).play().then(() => true, () => false);
+    if (!ok && token === seq) speak(fallbackText);
+    return;
+  }
+  if (token !== seq) return;
   const src = c.createBufferSource();
   src.buffer = buf;
   src.connect(c.destination);
