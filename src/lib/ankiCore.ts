@@ -43,7 +43,108 @@ export function cleanField(s: string): string {
     .trim();
 }
 
-/** Anki furigana: "日本語[にほんご]を 勉強[べんきょう]する" → base and reading. */
+// --- Dictionary glossaries (Yomitan exports: Jitendex, 大辞林, …) ---
+
+interface HNode { tag: string; attrs: string; children: (HNode | string)[] }
+
+const VOID = new Set(['br', 'img', 'hr', 'input', 'meta', 'link', 'wbr', 'source']);
+const SKIP = new Set(['style', 'script', 'rt', 'rp']);
+const BLOCK = new Set(['div', 'li', 'p', 'br', 'ol', 'ul', 'tr', 'td', 'table', 'details', 'summary']);
+
+/** Minimal forgiving HTML tree builder (no DOM in Node, and Anki HTML is small). */
+function parseHtml(html: string): HNode {
+  const root: HNode = { tag: '#root', attrs: '', children: [] };
+  const stack = [root];
+  const re = /<!--[^]*?-->|<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>|[^<]+|</g;
+  for (const m of html.matchAll(re)) {
+    const top = stack[stack.length - 1];
+    if (m[0].startsWith('<!--')) continue;
+    if (!m[2]) { top.children.push(m[0]); continue; }
+    const tag = m[2].toLowerCase();
+    if (m[1]) {
+      const at = stack.map((n) => n.tag).lastIndexOf(tag);
+      if (at > 0) stack.length = at;
+      continue;
+    }
+    const node: HNode = { tag, attrs: m[3], children: [] };
+    top.children.push(node);
+    if (!VOID.has(tag) && !m[3].trim().endsWith('/')) stack.push(node);
+  }
+  return root;
+}
+
+const attr = (n: HNode, name: string) => n.attrs.match(new RegExp(`${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i'))?.slice(1).find((v) => v != null);
+const sc = (n: HNode) => attr(n, 'data-sc-content');
+
+function findAll(n: HNode, pred: (n: HNode) => boolean, out: HNode[] = [], descendIntoMatch = false): HNode[] {
+  for (const c of n.children) {
+    if (typeof c === 'string' || SKIP.has(c.tag)) continue;
+    if (pred(c)) { out.push(c); if (!descendIntoMatch) continue; }
+    findAll(c, pred, out, descendIntoMatch);
+  }
+  return out;
+}
+
+/** Text of a node, minus styles, furigana and the given sc-content sections. */
+function textOf(n: HNode | string, drop: Set<string> = new Set()): string {
+  if (typeof n === 'string') return n;
+  if (SKIP.has(n.tag) || drop.has(sc(n) ?? '')) return '';
+  const inner = n.children.map((c) => textOf(c, drop)).join('');
+  return BLOCK.has(n.tag) ? ` ${inner} ` : inner;
+}
+
+const CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+const numbered = (senses: string[]) =>
+  senses.length === 1 ? senses[0] : senses.map((s, i) => `${CIRCLED[i] ?? `${i + 1}.`} ${s}`).join(' ');
+
+/** Jitendex-style structured content: keep only the glosses, one group per sense. */
+function structuredGlosses(entry: HNode): string | null {
+  const lists = findAll(entry, (n) => sc(n) === 'glossary');
+  if (!lists.length) return null;
+  const senses = lists
+    .map((ul) => {
+      const items = findAll(ul, (n) => n.tag === 'li');
+      const parts = (items.length ? items : [ul]).map((li) => cleanField(textOf(li)));
+      return [...new Set(parts.filter(Boolean))].join('; ');
+    })
+    .filter(Boolean);
+  return senses.length ? numbered([...new Set(senses)]) : null;
+}
+
+const NOISE = new Set(['attribution', 'forms', 'forms-label', 'example-sentence', 'xref', 'xref-glossary', 'antonym', 'references', 'extra-info']);
+const MAX_PLAIN = 160;
+
+/** Monolingual dictionaries (大辞林 etc.): drop the headword line and usage examples, keep it short. */
+function plainGloss(entry: HNode): string {
+  let t = cleanField(textOf(entry, NOISE))
+    .replace(/^\(([^()]*)\)\s*/, '') // Yomitan's "(dictionary name)" label
+    .replace(/^[^\s【]{1,20}\s*【[^】]*】\s*/, '') // しょくざい【贖罪】
+    .replace(/「[^「」]*[―－][^「」]*」/g, '') // 「―の生活」 usage examples
+    .replace(/\s+([。、])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (t.length > MAX_PLAIN) t = t.slice(0, MAX_PLAIN).replace(/[^。、;\s]*$/, '').trim() + '…';
+  return t;
+}
+
+/**
+ * Meaning field → short readable text. Yomitan glossaries (Jitendex, 大辞林, …) are reduced to
+ * their definitions; anything else is cleaned like a normal field.
+ */
+export function cleanMeaning(html: string): string {
+  if (!/data-dictionary|data-sc-content|yomitan-glossary/i.test(html)) return cleanField(html.replace(/<style[^]*?<\/style>/gi, ''));
+  const root = parseHtml(html);
+  let entries = findAll(root, (n) => attr(n, 'data-dictionary') != null);
+  if (!entries.length) entries = [root];
+  const out: string[] = [];
+  for (const e of entries) {
+    const s = structuredGlosses(e) ?? plainGloss(e);
+    if (s && !out.includes(s)) out.push(s);
+  }
+  return out.join(' / ');
+}
+
+/** Anki furigana:"日本語[にほんご]を 勉強[べんきょう]する" → base and reading. */
 export function splitFurigana(s: string): { base: string; reading: string | null } {
   if (!/\[[^\]]+\]/.test(s)) return { base: s, reading: null };
   const base = s.replace(/\[[^\]]*\]/g, '').replace(/ /g, '');
@@ -114,7 +215,7 @@ export function mergeNotes(
     const readingRaw = m.reading ? cleanField(n.fields[m.reading] ?? '') : '';
     const readingHtml = m.reading ? n.fields[m.reading] ?? '' : '';
     const reading = (readingRaw ? rubyReading(readingHtml) ?? splitFurigana(readingRaw).reading ?? readingRaw : furi) || undefined;
-    const meaning = m.meaning ? cleanField(n.fields[m.meaning] ?? '') || undefined : undefined;
+    const meaning = m.meaning ? cleanMeaning(n.fields[m.meaning] ?? '') || undefined : undefined;
     const sentence = m.sentence ? splitFurigana(cleanField(n.fields[m.sentence] ?? '')).base || undefined : undefined;
     const { audio, sentenceAudio } = findAudio(n.fields, m);
     const anki: AnkiInfo = {

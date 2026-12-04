@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../components/ui';
-import { cleanField, guessMapping, type ParsedCollection } from '../lib/ankiCore';
+import { cleanField, cleanMeaning, guessMapping, type ParsedCollection } from '../lib/ankiCore';
 import { applyCollection, fetchServerCollection, serverStatus, type ServerStatus } from '../lib/ankiServer';
 import { useStore } from '../lib/store';
 import type { FieldMapping } from '../lib/types';
@@ -154,7 +154,7 @@ export function AnkiImport() {
                         <option value="">{k === 'word' ? 'Skip this note type' : '—'}</option>
                         {nt.fields.map((f) => <option key={f} value={f}>{f}</option>)}
                       </select>
-                      {sample && m[k] && <small className="jp">{cleanField(sample.fields[m[k]] ?? '').slice(0, 60) || '(empty)'}</small>}
+                      {sample && m[k] && <small className="jp">{(k === 'meaning' ? cleanMeaning : cleanField)(sample.fields[m[k]] ?? '').slice(0, 60) || '(empty)'}</small>}
                     </label>
                   ))}
                 </div>

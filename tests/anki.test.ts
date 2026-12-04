@@ -136,3 +136,21 @@ test('findAudio: word and sentence audio from Kiku-style fields', async () => {
     sentenceAudio: undefined,
   });
 });
+
+test('reduces Yomitan dictionary glossaries to their definitions', async () => {
+  const { cleanMeaning } = await import('../src/lib/ankiCore.ts');
+  const jitendex =
+    '<div style="text-align: left;" class="yomitan-glossary"><ol><li data-dictionary="Jitendex.org [2026-10-03]"><i>(irregular form, Jitendex.org [2026-10-03])</i> <span>' +
+    '<ul data-sc-content="sense-groups"><li data-sc-content="sense-group"><span data-sc-content="part-of-speech-info" title="noun">noun</span><span title="suru verb">suru</span>' +
+    '<ol><li data-sc-content="sense"><ul data-sc-content="glossary"><li>atonement</li><li>expiation</li></ul></li>' +
+    '<li data-sc-content="sense"><span data-sc-content="field-info">Christian</span><ul data-sc-content="glossary"><li>the Atonement (of Jesus Christ)</li></ul></li></ol></li>' +
+    '<li data-sc-content="forms"><table><tr><th>贖罪</th><td>しょくざい</td><td>とくざい</td></tr></table></li></ul>' +
+    '<div data-sc-content="attribution">JMdict</div></span></li>' +
+    '<li data-dictionary="大辞林 第四版"><i>(大辞林 第四版)</i> <span>しょくざい【贖罪】<br>① 善行を積むなどして、犯した罪をつぐなうこと。罪ほろぼし。「―の日々」<br>② キリスト教で、キリストが十字架にかかって人類の罪をあがなったこと。</span></li></ol>' +
+    '<style>.yomitan-glossary [data-dictionary="Jitendex.org"] span[title] { cursor: help; }</style></div>';
+  assert.equal(
+    cleanMeaning(jitendex),
+    '① atonement; expiation ② the Atonement (of Jesus Christ) / ① 善行を積むなどして、犯した罪をつぐなうこと。罪ほろぼし。 ② キリスト教で、キリストが十字架にかかって人類の罪をあがなったこと。',
+  );
+  assert.equal(cleanMeaning('<div>book</div><style>b{}</style>'), 'book');
+});
