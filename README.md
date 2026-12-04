@@ -80,6 +80,12 @@ tailscale serve --bg --https=8450 http://127.0.0.1:3005
 
 Then open the HTTPS address in Safari on your iPhone and use Share → Add to Home Screen. The app keeps working offline when the server can't be reached.
 
+To deploy every push automatically, add a cron job on the server. It checks GitHub every two minutes and rebuilds only when there are new commits (log: `deploy/autodeploy.log`):
+
+```sh
+(crontab -l; echo "*/2 * * * * $PWD/autodeploy.sh") | crontab -
+```
+
 </details>
 
 > [!WARNING]
