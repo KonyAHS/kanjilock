@@ -55,16 +55,33 @@ export function useKanjiData() {
   return data;
 }
 
+let activeUtterance: SpeechSynthesisUtterance | null = null;
+
+export function cancelSpeech() {
+  try {
+    const synth = window.speechSynthesis;
+    if (synth && (synth.speaking || synth.pending)) synth.cancel();
+  } catch {
+    /* speech not available */
+  }
+  activeUtterance = null;
+}
+
 export function speak(text: string) {
   try {
     const synth = window.speechSynthesis;
     if (!synth) return;
-    synth.cancel();
+    if (synth.speaking || synth.pending) synth.cancel();
+    if (synth.paused) synth.resume();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'ja-JP';
     const v = synth.getVoices().find((x) => x.lang.startsWith('ja'));
     if (v) u.voice = v;
     u.rate = 0.9;
+    activeUtterance = u;
+    u.onend = u.onerror = () => {
+      if (activeUtterance === u) activeUtterance = null;
+    };
     synth.speak(u);
   } catch {
     /* speech not available */

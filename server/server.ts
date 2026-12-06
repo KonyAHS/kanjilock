@@ -144,7 +144,52 @@ async function collectionReadable() {
 
 const PLAYABLE: Record<string, string> = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.wav': 'audio/wav' };
 const converted = new Map<string, Buffer>(); // small LRU of transcoded clips
+const converting = new Map<string, Promise<Buffer>>();
 const CONVERTED_MAX = 300;
+
+function parseRange(header: string | undefined, size: number): [number, number] | 'invalid' | null {
+  if (!header) return null;
+  const m = header.match(/^bytes=(\d*)-(\d*)$/);
+  if (!m || (!m[1] && !m[2])) return 'invalid';
+  let start: number, end: number;
+  if (!m[1]) {
+    const suffix = Number(m[2]);
+    if (suffix <= 0) return 'invalid';
+    start = Math.max(0, size - suffix);
+    end = size - 1;
+  } else {
+    start = Number(m[1]);
+    end = m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  }
+  if (start > end || start >= size) return 'invalid';
+  return [start, end];
+}
+
+function sendMedia(req: IncomingMessage, res: ServerResponse, type: string, size: number, body: Buffer | string) {
+  const cache = 'public, max-age=31536000, immutable';
+  const range = parseRange(req.headers.range, size);
+  if (range === 'invalid') {
+    res.writeHead(416, { 'content-range': `bytes */${size}` }).end();
+    return;
+  }
+  if (range) {
+    const [start, end] = range;
+    res.writeHead(206, {
+      'content-type': type,
+      'content-length': end - start + 1,
+      'content-range': `bytes ${start}-${end}/${size}`,
+      'accept-ranges': 'bytes',
+      'cache-control': cache,
+    });
+    if (req.method === 'HEAD') return void res.end();
+    if (typeof body === 'string') return void createReadStream(body, { start, end }).pipe(res);
+    return void res.end(body.subarray(start, end + 1));
+  }
+  res.writeHead(200, { 'content-type': type, 'content-length': size, 'accept-ranges': 'bytes', 'cache-control': cache });
+  if (req.method === 'HEAD') return void res.end();
+  if (typeof body === 'string') return void createReadStream(body).pipe(res);
+  res.end(body);
+}
 
 /** Audio from collection.media. Formats iOS can't play reliably (ogg, opus, webm…) are converted to MP3. */
 async function serveMedia(req: IncomingMessage, res: ServerResponse, raw: string) {
@@ -153,28 +198,27 @@ async function serveMedia(req: IncomingMessage, res: ServerResponse, raw: string
   const file = join(PROFILE, 'collection.media', name);
   const info = await stat(file).catch(() => null);
   if (!info?.isFile()) return res.writeHead(404).end();
-  const cache = 'public, max-age=31536000, immutable';
   const type = PLAYABLE[extname(name).toLowerCase()];
-  if (type) {
-    res.writeHead(200, { 'content-type': type, 'content-length': info.size, 'cache-control': cache });
-    if (req.method === 'HEAD') return res.end();
-    return void createReadStream(file).pipe(res);
-  }
+  if (type) return sendMedia(req, res, type, info.size, file);
   let mp3 = converted.get(name);
   if (!mp3) {
-    mp3 = await new Promise<Buffer>((ok, fail) =>
-      execFile(
-        'ffmpeg',
-        ['-v', 'error', '-i', file, '-vn', '-ac', '1', '-b:a', '64k', '-f', 'mp3', 'pipe:1'],
-        { encoding: 'buffer', maxBuffer: 20 * 1024 * 1024, timeout: 20_000 },
-        (err, out) => (err ? fail(err) : ok(out)),
-      ),
-    );
+    let job = converting.get(name);
+    if (!job) {
+      job = new Promise<Buffer>((ok, fail) =>
+        execFile(
+          'ffmpeg',
+          ['-v', 'error', '-i', file, '-vn', '-ac', '1', '-b:a', '64k', '-f', 'mp3', 'pipe:1'],
+          { encoding: 'buffer', maxBuffer: 20 * 1024 * 1024, timeout: 20_000 },
+          (err, out) => (err ? fail(err) : ok(out)),
+        ),
+      ).finally(() => converting.delete(name));
+      converting.set(name, job);
+    }
+    mp3 = await job;
     converted.set(name, mp3);
     if (converted.size > CONVERTED_MAX) converted.delete(converted.keys().next().value!);
   }
-  res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': mp3.length, 'cache-control': cache });
-  res.end(req.method === 'HEAD' ? undefined : mp3);
+  sendMedia(req, res, 'audio/mpeg', mp3.length, mp3);
 }
 
 // ---------------- HTTP ----------------

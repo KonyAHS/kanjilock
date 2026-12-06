@@ -41,6 +41,7 @@ export default defineConfig({
               cacheName: 'anki-media',
               expiration: { maxEntries: 1000 },
               cacheableResponse: { statuses: [200] },
+              rangeRequests: true,
             },
           },
         ],

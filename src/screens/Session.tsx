@@ -240,7 +240,6 @@ function Write({ entry: e, leniency, strictOrder, mistakesAllowed, freeDraw, spe
     const pass = vals.every((x) => (x.grade ? x.grade !== 'wrong' : !x.revealed && x.mistakes <= mistakesAllowed));
     setGraded(pass);
     onGraded(e.phase === 'trace' ? true : pass, mistakes);
-    if (speakOn) playWord(item);
   };
 
   const record = (r: PadResult) => {

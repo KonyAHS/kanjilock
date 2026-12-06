@@ -1,77 +1,59 @@
 // Plays Anki's own recordings (served by the KanjiLock server from collection.media) and
 // falls back to the system voice when there's no recording or it can't be loaded.
 //
-// Web Audio rather than <audio>: iOS only lets media start inside a tap, but a resumed
-// AudioContext can play later, e.g. after the clip has been fetched or when a word is graded.
-import { speak } from '../components/ui';
+// Uses HTML5 <audio> started synchronously inside the user's tap, with pre-fetched Blob URLs:
+// - Never touches AudioContext or navigator.audioSession, so iOS won't pause other apps'
+//   music/video while browsing or writing — only when the user actually taps Play.
+// - HTML5 <audio> plays even with the iPhone silent switch on and doesn't suffer from
+//   WebKit's AudioContext "interrupted"/silent-after-backgrounding state.
+import { cancelSpeech, speak } from '../components/ui';
 import type { Item } from './types';
-
-let ctx: AudioContext | null = null;
-function context() {
-  if (!ctx) {
-    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    // Play even with the ring/silent switch on, like the system voice does.
-    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
-    if (session) session.type = 'playback';
-    ctx = new AC();
-  }
-  return ctx;
-}
-
-/**
- * Unlocks Web Audio. iOS only allows this inside a real user activation (pointerup, touchend,
- * click, keydown; pointerdown and touchstart don't count), and only reliably once something
- * has actually been started, so it also plays one silent sample.
- */
-let unlocked = false;
-function unlock() {
-  try {
-    const c = context();
-    if (c.state !== 'running') void c.resume().catch(() => {});
-    if (!unlocked) {
-      const src = c.createBufferSource();
-      src.buffer = c.createBuffer(1, 1, 22050);
-      src.connect(c.destination);
-      src.start(0);
-      unlocked = true;
-    }
-  } catch {
-    /* no Web Audio */
-  }
-}
-
-// Any tap unlocks audio for later.
-if (typeof window !== 'undefined') {
-  for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) {
-    window.addEventListener(ev, unlock, { passive: true, capture: true });
-  }
-  // Coming back to the app can leave the context suspended or "interrupted" (iOS).
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') unlocked = false;
-  });
-}
-
-/** Resumes the context, giving up after a moment (resume() can hang outside a gesture on iOS). */
-async function running(c: AudioContext) {
-  if (c.state === 'running') return true;
-  await Promise.race([c.resume().catch(() => {}), new Promise((r) => setTimeout(r, 300))]);
-  return (c.state as string) === 'running';
-}
 
 export const mediaUrl = (file: string) => new URL(`api/media/${encodeURIComponent(file)}`, document.baseURI).toString();
 
-const buffers = new Map<string, Promise<AudioBuffer | null>>();
+const MAX_BLOBS = 150;
+// 'missing' marks a definite 404/400 so tapping falls back to TTS synchronously inside the tap.
+const ready = new Map<string, string | 'missing'>();
+const inflight = new Map<string, Promise<string | 'missing' | null>>();
 
-function load(file: string) {
-  let p = buffers.get(file);
+let currentAudio: HTMLAudioElement | null = null;
+let seq = 0;
+
+function remember(file: string, value: string | 'missing') {
+  const prev = ready.get(file);
+  if (prev && prev !== 'missing' && prev !== value) URL.revokeObjectURL(prev);
+  ready.delete(file);
+  ready.set(file, value);
+  if (ready.size > MAX_BLOBS) {
+    for (const [k, v] of ready) {
+      if (v !== 'missing' && v === currentAudio?.src) continue;
+      ready.delete(k);
+      if (v !== 'missing') URL.revokeObjectURL(v);
+      if (ready.size <= MAX_BLOBS) break;
+    }
+  }
+}
+
+/** Pre-fetches audio bytes via fetch() only (no AudioContext / <audio> / audioSession). */
+function preload(file: string): Promise<string | 'missing' | null> {
+  const cached = ready.get(file);
+  if (cached) return Promise.resolve(cached);
+  let p = inflight.get(file);
   if (!p) {
     p = fetch(mediaUrl(file))
-      .then((r) => (r.ok && r.headers.get('content-type')?.startsWith('audio/') ? r.arrayBuffer() : null))
-      .then((b) => (b ? context().decodeAudioData(b) : null))
-      .catch(() => null);
-    buffers.set(file, p);
-    // Don't remember failures (e.g. offline): try again next time.
-    p.then((b) => b || buffers.delete(file));
+      .then(async (r) => {
+        if (r.status === 404 || r.status === 400) return 'missing' as const;
+        if (!r.ok || !r.headers.get('content-type')?.startsWith('audio/')) return null;
+        const blob = await r.blob();
+        return blob.size ? URL.createObjectURL(blob) : null;
+      })
+      .catch(() => null)
+      .then((res) => {
+        inflight.delete(file);
+        if (res) remember(file, res);
+        return res;
+      });
+    inflight.set(file, p);
   }
   return p;
 }
@@ -79,43 +61,78 @@ function load(file: string) {
 /** Warms the clips for upcoming words. */
 export function preloadAudio(items: Iterable<Item>) {
   for (const i of items) {
-    if (i.audio) void load(i.audio);
-    if (i.sentenceAudio) void load(i.sentenceAudio);
+    if (i.audio) void preload(i.audio);
+    if (i.sentenceAudio) void preload(i.sentenceAudio);
   }
 }
 
-let playing: AudioBufferSourceNode | null = null;
-let seq = 0;
+function release(el: HTMLAudioElement) {
+  el.onended = null;
+  el.onerror = null;
+  el.pause();
+  el.removeAttribute('src');
+  el.load();
+}
 
-async function play(file: string | undefined, fallbackText: string) {
+function stopAudio() {
+  if (!currentAudio) return;
+  const el = currentAudio;
+  currentAudio = null;
+  release(el);
+}
+
+function play(file: string | undefined, fallbackText: string) {
   const token = ++seq;
-  try {
-    playing?.stop();
-  } catch {
-    /* already stopped */
-  }
-  playing = null;
-  window.speechSynthesis?.cancel();
-  if (!file) return speak(fallbackText);
-  // Usually still inside the tap here: resume now, before waiting for the clip.
-  unlock();
-  const buf = await load(file);
-  if (token !== seq) return; // something else was played meanwhile
-  if (!buf) return speak(fallbackText);
-  const c = context();
-  if (!(await running(c))) {
-    if (token !== seq) return;
-    // Web Audio is still locked: try a plain <audio> element (served from the cache), then the voice.
-    const ok = await new Audio(mediaUrl(file)).play().then(() => true, () => false);
-    if (!ok && token === seq) speak(fallbackText);
+  stopAudio();
+  cancelSpeech();
+  if (!file) {
+    speak(fallbackText);
     return;
   }
-  if (token !== seq) return;
-  const src = c.createBufferSource();
-  src.buffer = buf;
-  src.connect(c.destination);
-  src.start();
-  playing = src;
+  const cached = ready.get(file);
+  if (cached === 'missing') {
+    speak(fallbackText);
+    return;
+  }
+
+  const el = new Audio(cached ?? mediaUrl(file));
+  currentAudio = el;
+
+  const cleanup = () => {
+    if (currentAudio === el) {
+      currentAudio = null;
+      release(el);
+    }
+  };
+
+  let fellBack = false;
+  const fallback = () => {
+    if (fellBack) return;
+    fellBack = true;
+    cleanup();
+    if (token === seq) speak(fallbackText);
+  };
+
+  el.onended = cleanup;
+  el.onerror = () => {
+    if (cached) {
+      ready.delete(file);
+      URL.revokeObjectURL(cached);
+    }
+    fallback();
+  };
+
+  // Start synchronously inside the tap so iOS always allows playback.
+  void el.play().catch((err: unknown) => {
+    if (token !== seq || (err instanceof DOMException && err.name === 'AbortError')) return;
+    if (err instanceof DOMException && err.name === 'NotAllowedError') {
+      cleanup();
+      return;
+    }
+    fallback();
+  });
+
+  if (!cached && !inflight.has(file)) void preload(file);
 }
 
 export const playWord = (item: Item) => play(item.audio, item.reading || item.text);
