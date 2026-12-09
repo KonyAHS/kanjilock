@@ -105,7 +105,7 @@ export function Time({ goSetup }: { goSetup: () => void }) {
           </div>
         )}
         <div className="muted small" style={{ marginTop: 10 }}>
-          Every minute of active writing earns {s.settings.earnRatio} minutes.{' '}
+          Every minute of active writing earns {s.settings.earnRatio} min (look-alikes earn {Number((s.settings.earnRatio * 0.5).toFixed(2))} min).{' '}
           <button className="btn ghost sm" style={{ padding: 0 }} onClick={goSetup}>Lock setup</button>
         </div>
       </div>

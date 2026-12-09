@@ -24,7 +24,9 @@ A handwriting practice PWA that follows your Anki schedule and locks your phone 
 
 **Writing:** Strokes are checked for shape, position, direction, and order. New words go study → trace → write from memory; missed words come back at the end of the session and the next day.
 
-**Time:** Active writing earns unlock time. Unlock for any duration, borrow time up to a limit, and lock early to get unused minutes back.
+**Look-alikes:** A fast recognition mode that matches visually similar kanji pairs against your Anki deck (prioritizing kanji from missed/lapsed cards using Kani-style culprit analysis). Pick between two similar shapes for a prompted Anki word or meaning, then compare the two kanji side by side with their differing strokes highlighted. Earns half the unlock time of active writing.
+
+**Time:** Active writing earns unlock time (look-alikes earn half as much). Unlock for any duration, borrow time up to a limit, and lock early to get unused minutes back.
 
 **Extra practice:** Drill today's words, work through more due or upcoming reviews, or practice any Jōyō kanji or word you pick.
 
@@ -111,12 +113,13 @@ npm run build    # typechecks app + server, outputs dist/
 ANKI_PROFILE_DIR=/path/to/profile npm run serve
 ```
 
-`npm run data` rebuilds `public/data/kanji.json`. `npm run icons` rebuilds the icons.
+`npm run data` rebuilds `public/data/kanji.json`. `npm run data:similar` rebuilds `public/data/similar.json`. `npm run icons` rebuilds the icons.
 
 ## Credits
 
 - Stroke data: [KanjiVG](https://kanjivg.tagaini.net) © Ulrich Apel, CC BY-SA 3.0
 - Kanji dictionary: KANJIDIC2 © EDRDG, CC BY-SA 4.0, via [kanji-data](https://github.com/davidluzgouveia/kanji-data)
+- Visually similar kanji pairs, likeness scores & culprit analysis approach: [Kani (`bee-san/kanji_anki`)](https://github.com/bee-san/kanji_anki) & [Kiku](https://github.com/youyoumu/kiku)
 
 ## Contributing
 

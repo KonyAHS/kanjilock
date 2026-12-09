@@ -6,6 +6,8 @@ interface Props {
   data: KanjiStrokes;
   animate?: boolean;
   colored?: boolean;
+  /** Stroke indices to highlight in accent color while muting the shared strokes. */
+  highlight?: Set<number>;
   speed?: number;
   className?: string;
   onClick?: () => void;
@@ -13,7 +15,7 @@ interface Props {
 }
 
 /** Static or animated rendering of a kanji from KanjiVG strokes. */
-export function StrokeView({ data, animate, colored, speed = 0.45, className, onClick, grid }: Props) {
+export function StrokeView({ data, animate, colored, highlight, speed = 0.45, className, onClick, grid }: Props) {
   return (
     <svg viewBox="0 0 109 109" className={className} onClick={onClick} role="img" aria-label={data.char}>
       {grid && (
@@ -28,16 +30,24 @@ export function StrokeView({ data, animate, colored, speed = 0.45, className, on
         </g>
       )}
       <g fill="none" strokeWidth={colored ? 4.2 : 4} strokeLinecap="round" strokeLinejoin="round">
-        {data.strokes.map((d, i) => (
-          <path
-            key={i}
-            d={d}
-            pathLength={1}
-            stroke={colored ? STROKE_COLORS[i % STROKE_COLORS.length] : 'var(--ink)'}
-            className={animate ? 'draw-anim' : undefined}
-            style={animate ? ({ '--delay': `${i * (speed + 0.12)}s`, '--dur': `${speed}s` } as React.CSSProperties) : undefined}
-          />
-        ))}
+        {data.strokes.map((d, i) => {
+          const isHi = highlight?.has(i) ?? false;
+          const stroke = highlight
+            ? isHi ? 'var(--accent)' : 'var(--ink)'
+            : colored ? STROKE_COLORS[i % STROKE_COLORS.length] : 'var(--ink)';
+          return (
+            <path
+              key={i}
+              d={d}
+              pathLength={1}
+              stroke={stroke}
+              strokeOpacity={highlight && !isHi ? 0.24 : 1}
+              strokeWidth={highlight && isHi ? 5 : undefined}
+              className={animate ? 'draw-anim' : undefined}
+              style={animate ? ({ '--delay': `${i * (speed + 0.12)}s`, '--dur': `${speed}s` } as React.CSSProperties) : undefined}
+            />
+          );
+        })}
       </g>
     </svg>
   );

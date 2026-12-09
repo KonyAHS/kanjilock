@@ -79,7 +79,7 @@ export function Settings() {
 
       <div className="card">
         <h2>Time</h2>
-        <Row label="Earn rate" hint="Free minutes per minute of active writing">
+        <Row label="Earn rate" hint="Free minutes per minute of active writing (look-alikes earn half)">
           <Stepper value={s.earnRatio} min={0.5} max={10} step={0.5} format={(v) => `×${v}`} onChange={(v) => updateSettings({ earnRatio: v })} />
         </Row>
         <Row label="Maximum debt" hint="How far below zero you can borrow">
@@ -151,6 +151,7 @@ export function Settings() {
       <p className="muted small" style={{ padding: '0 4px' }}>
         Stroke data: <a href="https://kanjivg.tagaini.net" style={{ color: 'inherit' }}>KanjiVG</a> (CC BY-SA 3.0).
         Kanji dictionary: KANJIDIC2 by EDRDG (CC BY-SA 4.0).
+        Similar kanji: <a href="https://github.com/bee-san/kanji_anki" style={{ color: 'inherit' }}>Kani (bee-san)</a> &amp; Kiku.
       </p>
     </div>
   );

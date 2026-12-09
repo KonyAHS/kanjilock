@@ -5,11 +5,19 @@ import { autoSync } from './lib/ankiServer';
 import { loadKanjiData } from './lib/kanjidata';
 import { syncReminders } from './lib/push';
 import { planDay, reviewAhead } from './lib/scheduler';
+import {
+  analyzeDeckLookAlikes,
+  fallbackLookAlikePairs,
+  loadSimilarData,
+  similarData,
+  type LookAlikePair,
+} from './lib/similar';
 import { getState, init, today, useStore } from './lib/store';
 import type { Item } from './lib/types';
 import { Home } from './screens/Home';
-import { Learned } from './screens/Learned';
+import { Learned, practiceItem } from './screens/Learned';
 import { Library } from './screens/Library';
+import { LookAlikeSession } from './screens/LookAlikeSession';
 import { Session } from './screens/Session';
 import { Settings } from './screens/Settings';
 import { Time } from './screens/Time';
@@ -34,10 +42,30 @@ function nextBatch(): Item[] {
   return reviewAhead(s.items.values(), t, s.settings.dailyCount);
 }
 
+/** Next batch of look-alike pairs for "Practice more pairs". */
+function nextLookAlikeBatch(): { pairs: LookAlikePair[]; kanjiWords: Map<string, Item[]> } | null {
+  const sim = similarData();
+  if (!sim) return null;
+  const s = getState();
+  const t = today();
+  const size = Math.max(4, s.settings.dailyCount);
+  const analysis = analyzeDeckLookAlikes(s.items.values(), sim, s.mixups, t);
+  const pairs = analysis.pairs.length
+    ? analysis.pairs.slice(0, size)
+    : fallbackLookAlikePairs(sim, null, s.mixups, t, size);
+  return pairs.length ? { pairs, kanjiWords: analysis.kanjiWords } : null;
+}
+
 export function App() {
   const s = useStore();
   const [tab, setTab] = useState<Tab>('home');
   const [session, setSession] = useState<{ items: Item[]; title: string; n: number; drill?: boolean } | null>(null);
+  const [lookAlike, setLookAlike] = useState<{
+    pairs: LookAlikePair[];
+    kanjiWords: Map<string, Item[]>;
+    title: string;
+    n: number;
+  } | null>(null);
   const [noteChar, setNoteChar] = useState<string | null>(null);
   const clearNoteChar = useCallback(() => setNoteChar(null), []);
 
@@ -60,7 +88,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    Promise.all([loadKanjiData().catch(() => null), init()]).then(() => {
+    Promise.all([loadKanjiData().catch(() => null), loadSimilarData().catch(() => null), init()]).then(() => {
       autoSync();
       syncReminders(5000);
     });
@@ -71,11 +99,42 @@ export function App() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [tab, session]);
+  }, [tab, session, lookAlike]);
 
   if (!s.ready) return <div className="app"><div className="empty"><span className="jp">字</span></div></div>;
 
-  const start = (items: Item[], title: string, drill = false) => items.length && setSession({ items, title, drill, n: Date.now() });
+  const start = (items: Item[], title: string, drill = false) => {
+    if (!items.length) return;
+    setLookAlike(null);
+    setSession({ items, title, drill, n: Date.now() });
+  };
+
+  const startLookAlikes = (pairs: LookAlikePair[], kanjiWords: Map<string, Item[]>, title: string) => {
+    if (!pairs.length) return;
+    setSession(null);
+    setLookAlike({ pairs, kanjiWords, title, n: Date.now() });
+  };
+
+  if (lookAlike) {
+    const more = nextLookAlikeBatch();
+    return (
+      <>
+        <LookAlikeSession
+          key={lookAlike.n}
+          pairs={lookAlike.pairs}
+          kanjiWords={lookAlike.kanjiWords}
+          title={lookAlike.title}
+          onExit={() => setLookAlike(null)}
+          onMore={more ? () => {
+            const b = nextLookAlikeBatch();
+            if (b) startLookAlikes(b.pairs, b.kanjiWords, 'Look-alikes');
+          } : undefined}
+          onWriteMissed={(chars) => start(chars.map((c) => practiceItem(c, true)), 'Mixed-up kanji', true)}
+        />
+        <ToastHost />
+      </>
+    );
+  }
 
   if (session) {
     const more = nextBatch();
@@ -98,7 +157,13 @@ export function App() {
     <>
       <div className="app">
         {tab === 'home' && (
-          <Home start={start} goLibrary={() => setTab('library')} goTime={() => setTab('time')} goSettings={() => setTab('settings')} />
+          <Home
+            start={start}
+            startLookAlikes={startLookAlikes}
+            goLibrary={() => setTab('library')}
+            goTime={() => setTab('time')}
+            goSettings={() => setTab('settings')}
+          />
         )}
         {tab === 'learned' && <Learned start={start} openChar={noteChar} onOpened={clearNoteChar} />}
         {tab === 'library' && <Library start={start} />}

@@ -132,3 +132,11 @@ export interface Review {
   mistakes: number;
   activeMs: number;
 }
+
+export interface MixupStat {
+  right: number;
+  wrong: number;
+  ivl: number;
+  lastDay: DayKey | null;
+  due: DayKey | null;
+}
