@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { matchStroke, pathToPolyline, type Pt } from '../lib/geometry';
 import type { KanjiStrokes } from '../lib/types';
+import { IconCheck, IconClear, IconEye, IconHint, IconUndo } from './icons';
 
 export type Grade = 'good' | 'half' | 'wrong';
 
@@ -144,12 +145,18 @@ export function WritingPad({ data, trace, leniency, strictOrder, onDone, onActiv
           </g>
         </svg>
       </div>
-      <div className="row" style={{ justifyContent: 'center', gap: 8 }}>
-        <button className="btn sm" onClick={undo} disabled={finished.current || !done.some(Boolean)}>Undo</button>
-        <button className="btn sm" onClick={showHint} disabled={finished.current}>Hint</button>
-        <button className="btn sm" onClick={reveal} disabled={revealed || trace || finished.current}>Show</button>
-        <span className="muted small" style={{ marginLeft: 6 }}>
-          {done.filter(Boolean).length}/{data.strokes.length} strokes
+      <div className="pad-bar">
+        <button className="btn sm" onClick={undo} disabled={finished.current || !done.some(Boolean)}>
+          <IconUndo /> Undo
+        </button>
+        <button className="btn sm soft-ochre" onClick={showHint} disabled={finished.current}>
+          <IconHint /> Hint
+        </button>
+        <button className="btn sm" onClick={reveal} disabled={revealed || trace || finished.current}>
+          <IconEye /> Show
+        </button>
+        <span className="stroke-pill" aria-label={`${done.filter(Boolean).length} of ${data.strokes.length} strokes`}>
+          {done.filter(Boolean).length}/{data.strokes.length}
         </span>
       </div>
     </div>
@@ -214,23 +221,42 @@ export function FreePad({ data, trace, onDone, onActivity }: {
         </svg>
       </div>
       {!checked ? (
-        <div className="row" style={{ justifyContent: 'center', gap: 8 }}>
-          <button className="btn sm" onClick={() => setLines((l) => l.slice(0, -1))} disabled={!lines.length}>Undo</button>
-          <button className="btn sm" onClick={() => setLines([])} disabled={!lines.length}>Clear</button>
+        <div className="pad-bar">
+          <button className="btn sm" onClick={() => setLines((l) => l.slice(0, -1))} disabled={!lines.length}>
+            <IconUndo /> Undo
+          </button>
+          <button className="btn sm" onClick={() => setLines([])} disabled={!lines.length}>
+            <IconClear /> Clear
+          </button>
           {trace ? (
-            <button className="btn sm primary" onClick={() => onDone({ grade: 'good', mistakes: 0, revealed: false })}>Done</button>
+            <button className="btn sm primary" onClick={() => onDone({ grade: 'good', mistakes: 0, revealed: false })}>
+              <IconCheck /> Done
+            </button>
           ) : (
-            <button className="btn sm primary" onClick={() => setChecked(true)}>{lines.length ? 'Check' : 'Show answer'}</button>
+            <button className="btn sm primary" onClick={() => setChecked(true)}>
+              {lines.length ? <><IconCheck /> Check</> : <><IconEye /> Show</>}
+            </button>
           )}
-          <span className="muted small" style={{ marginLeft: 6 }}>{lines.length}/{data.strokes.length} strokes</span>
+          <span className="stroke-pill" aria-label={`${lines.length} of ${data.strokes.length} strokes`}>
+            {lines.length}/{data.strokes.length}
+          </span>
         </div>
       ) : (
         <>
-          <p className="muted small" style={{ textAlign: 'center', margin: '0 0 8px' }}>The answer is in red. How did you do?</p>
-          <div className="row" style={{ gap: 8 }}>
-            <button className="btn" style={{ flex: 1 }} onClick={() => grade('wrong')}>Wrong</button>
-            <button className="btn" style={{ flex: 1 }} onClick={() => grade('half')}>Half</button>
-            <button className="btn primary" style={{ flex: 1 }} onClick={() => grade('good')}>Correct</button>
+          <p className="muted small" style={{ textAlign: 'center', margin: '0 0 8px' }}>Rate your writing</p>
+          <div className="grade-row">
+            <button className="grade-btn wrong" onClick={() => grade('wrong')}>
+              <span className="mark">×</span>
+              <span>Wrong</span>
+            </button>
+            <button className="grade-btn half" onClick={() => grade('half')}>
+              <span className="mark">△</span>
+              <span>Half</span>
+            </button>
+            <button className="grade-btn good" onClick={() => grade('good')}>
+              <span className="mark">○</span>
+              <span>Good</span>
+            </button>
           </div>
         </>
       )}

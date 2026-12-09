@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { IconBook, IconCalendar, IconGrid, IconPause, IconPlay, IconPlus, IconToday, IconTrash } from '../components/icons';
 import { KanjiDetail } from '../components/KanjiDetail';
 import { Sheet, toast, useKanjiData, useStrokes } from '../components/ui';
 import { formatDue } from '../lib/date';
@@ -69,8 +70,8 @@ export function Library({ start }: Props) {
           <div className="spread">
             <span className="jp" style={{ fontSize: 28 }}>{query}</span>
             <div className="row">
-              <button className="btn sm" onClick={() => add(query, false)}>Add to today</button>
-              <button className="btn sm primary" onClick={() => add(query, true)}>Write now</button>
+              <button className="btn sm" onClick={() => add(query, false)}><IconPlus /> Queue</button>
+              <button className="btn sm primary" onClick={() => add(query, true)}><IconToday /> Write</button>
             </div>
           </div>
           <div className="muted small" style={{ marginTop: 6 }}>
@@ -91,8 +92,12 @@ export function Library({ start }: Props) {
       )}
 
       <div className="seg">
-        <button className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>My words · {s.items.size}</button>
-        <button className={tab === 'joyo' ? 'on' : ''} onClick={() => setTab('joyo')}>Jōyō kanji</button>
+        <button className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>
+          <IconBook /> Words · {s.items.size}
+        </button>
+        <button className={tab === 'joyo' ? 'on' : ''} onClick={() => setTab('joyo')}>
+          <IconGrid /> Jōyō
+        </button>
       </div>
 
       {tab === 'mine' ? (
@@ -162,8 +167,8 @@ function KanjiSheet({ char, onAdd }: { char: string; onAdd: (practice: boolean) 
     <div>
       <KanjiDetail char={char} data={strokes[char]} />
       <div className="row">
-        <button className="btn" style={{ flex: 1 }} onClick={() => onAdd(false)}>Add to today</button>
-        <button className="btn primary" style={{ flex: 1 }} onClick={() => onAdd(true)}>Write now</button>
+        <button className="btn" style={{ flex: 1 }} onClick={() => onAdd(false)}><IconPlus /> Queue</button>
+        <button className="btn primary" style={{ flex: 1 }} onClick={() => onAdd(true)}><IconToday /> Write</button>
       </div>
     </div>
   );
@@ -194,18 +199,18 @@ function ItemSheet({ item, onPractice, onClose }: { item: Item; onPractice: (i: 
       )}
       {sel && isKanji(sel) && <KanjiDetail key={sel} char={sel} data={strokes[sel]} />}
       <div className="row wrap">
-        <button className="btn primary" style={{ flex: 1 }} onClick={() => onPractice(item)}>Write now</button>
+        <button className="btn primary" style={{ flex: 1 }} onClick={() => onPractice(item)}><IconToday /> Write</button>
         <button className="btn" style={{ flex: 1 }} onClick={async () => { await putItems([{ ...item, due: t, suspended: false }]); toast('Due today'); onClose(); }}>
-          Due today
+          <IconCalendar /> Today
         </button>
       </div>
       <div className="row" style={{ marginTop: 8 }}>
         <button className="btn ghost sm" onClick={async () => { await putItems([{ ...item, suspended: !item.suspended }]); onClose(); }}>
-          {item.suspended ? 'Resume' : 'Pause this word'}
+          {item.suspended ? <><IconPlay /> Resume</> : <><IconPause /> Pause</>}
         </button>
         {item.source === 'manual' && (
           <button className="btn ghost sm" style={{ color: 'var(--accent)' }} onClick={async () => { await deleteItem(item.id); onClose(); }}>
-            Remove
+            <IconTrash /> Remove
           </button>
         )}
       </div>

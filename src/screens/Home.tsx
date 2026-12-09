@@ -1,5 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { IconChevron, IconPlus } from '../components/icons';
+import {
+  IconAhead,
+  IconArrowRight,
+  IconChevron,
+  IconClock,
+  IconCompare,
+  IconDownload,
+  IconGrid,
+  IconPlus,
+  IconRepeat,
+  IconStack,
+  IconToday,
+  IconUnlock,
+} from '../components/icons';
 import { Sheet, useKanjiData, useSimilarData } from '../components/ui';
 import { dayKeyOf, diffDays, formatMinutes } from '../lib/date';
 import { kanjiInfo, shortMeaning } from '../lib/kanjidata';
@@ -17,17 +30,17 @@ import type { Item } from '../lib/types';
 import { itemMeaning } from './Session';
 
 export const REASON_LABEL: Record<Reason, string> = {
-  failed: 'Missed in Anki',
-  learned: 'New in Anki',
+  failed: 'Missed',
+  learned: 'New',
   queued: 'Added',
   due: 'Due',
 };
 
 const PAIR_REASON_LABEL: Record<PairReason, string> = {
   mixup: 'Mix-up',
-  flagged: 'Anki miss',
-  new: 'New in Anki',
-  deck: 'In Anki',
+  flagged: 'Missed',
+  new: 'New',
+  deck: 'Anki',
   similar: 'Similar',
 };
 
@@ -66,6 +79,7 @@ export function Home({ start, startLookAlikes, goLibrary, goTime, goSettings }: 
   }, [similar, kanjiData, s.items, s.mixups, t]);
   const offline = useOfflineStatus();
   const total = plan.doneToday + plan.core.length;
+  const targetCount = Math.max(total, s.settings.dailyCount);
   const allDone = plan.core.length === 0;
   const importAge = s.lastImport ? diffDays(t, dayKeyOf(s.lastImport, s.settings.rolloverHour)) : null;
   const debt = s.balance < 0;
@@ -73,48 +87,69 @@ export function Home({ start, startLookAlikes, goLibrary, goTime, goSettings }: 
   const halfRateLabel = Number.isInteger(halfRate) ? `×${halfRate}` : `×${halfRate.toFixed(1)}`;
   const batchSize = Math.max(4, s.settings.dailyCount);
   const topPairs = lookAlikes ? lookAlikes.pairs.slice(0, batchSize) : [];
+  const showModes = s.items.size > 0 && (allDone || plan.more.length > 0 || drillable.length > 0 || ahead.length > 0);
 
   return (
     <div>
       <div className="top">
-        <div style={{ flex: 1 }}>
-          <div className="sub">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="sub">{new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</div>
           <h1>今日</h1>
         </div>
+        <button className="chip icon-only" onClick={goLibrary} aria-label="Add word or kanji" title="Add word or kanji">
+          <IconPlus />
+        </button>
         <button className={`chip${s.unlock ? ' live' : debt ? ' debt' : ''}`} onClick={goTime}>
-          {s.unlock ? `Open · ${Math.max(0, Math.ceil((s.unlock.until - s.now) / 60000))} min left` : formatMinutes(s.balance)}
+          <IconClock />
+          {s.unlock ? `${Math.max(0, Math.ceil((s.unlock.until - s.now) / 60000))}m left` : formatMinutes(s.balance)}
         </button>
       </div>
 
       {s.items.size === 0 ? (
         <div className="card">
           <h2>Start here</h2>
-          <p>Import your Anki deck to practice the words you are learning, or pick any kanji to begin.</p>
-          <div className="row wrap">
-            <button className="btn primary" onClick={goSettings}>Import from Anki</button>
-            <button className="btn" onClick={goLibrary}>Pick kanji</button>
+          <p className="muted">Import Anki or pick kanji to begin.</p>
+          <div className="row" style={{ marginTop: 12 }}>
+            <button className="btn primary" style={{ flex: 1 }} onClick={goSettings}>
+              <IconDownload /> Import Anki
+            </button>
+            <button className="btn" style={{ flex: 1 }} onClick={goLibrary}>
+              <IconGrid /> Pick kanji
+            </button>
           </div>
         </div>
       ) : (
         <div className="card">
           <div className="spread">
-            <p className="eyebrow red" style={{ margin: 0 }}>Today's set</p>
-            <span className="muted small">{plan.doneToday} / {Math.max(total, s.settings.dailyCount)} written</span>
+            <p className="eyebrow red" style={{ margin: 0 }}>
+              <IconToday /> Today
+            </p>
+            <span className="pill-badge red">{plan.doneToday} / {targetCount}</span>
           </div>
-          <div className="bar" style={{ margin: '10px 0 6px' }}>
-            <i style={{ width: `${total ? (plan.doneToday / Math.max(total, s.settings.dailyCount)) * 100 : 0}%` }} />
+          <div className="bar" style={{ margin: '10px 0 8px' }}>
+            <i style={{ width: `${total ? (plan.doneToday / targetCount) * 100 : 0}%` }} />
           </div>
-          {!allDone && <p className="muted small" style={{ margin: '0 0 2px' }}>Tap a word to practice just that one.</p>}
           {allDone ? (
-            <div className="empty" style={{ paddingBottom: 8 }}>
+            <div className="empty" style={{ padding: '14px 8px 6px' }}>
               <span className="jp">{plan.doneToday ? '済' : '空'}</span>
-              {plan.doneToday ? 'Done for today.' : 'Nothing due today.'}
+              {plan.doneToday ? 'All done today' : 'Nothing due'}
             </div>
           ) : (
             <>
               <ItemList list={plan.core} onPick={(item) => start([item], item.text)} />
-              <button className="btn primary block" style={{ marginTop: 12 }} onClick={() => start(plan.core.map((c) => c.item), "Today's set")}>
-                Start · {plan.core.length} {plan.core.length === 1 ? 'word' : 'words'}
+              <button
+                className="btn primary block cta"
+                style={{ marginTop: 12 }}
+                onClick={() => start(plan.core.map((c) => c.item), "Today's set")}
+              >
+                <span className="cta-main">
+                  <IconToday />
+                  <span>Write</span>
+                </span>
+                <span className="cta-right">
+                  <span className="btn-count">{plan.core.length}</span>
+                  <IconArrowRight />
+                </span>
               </button>
             </>
           )}
@@ -124,94 +159,120 @@ export function Home({ start, startLookAlikes, goLibrary, goTime, goSettings }: 
       {lookAlikes && topPairs.length > 0 && (
         <div className="card">
           <div className="spread">
-            <p className="eyebrow" style={{ margin: 0, color: 'var(--blue)' }}>Look-alikes · {halfRateLabel} time</p>
-            <span className="muted small">
-              {lookAlikes.usingFallback
-                ? 'Common Jōyō'
-                : lookAlikes.deckPairCount > 0
-                  ? `${lookAlikes.deckPairCount} pairs in Anki`
-                  : `${lookAlikes.pairs.length} matched`}
-            </span>
+            <div className="row" style={{ gap: 7 }}>
+              <p className="eyebrow blue" style={{ margin: 0 }}>
+                <IconCompare /> Look-alikes
+              </p>
+              <span className="pill-badge blue" title={`Earns ${halfRateLabel} (½ writing rate)`}>½×</span>
+            </div>
+            {lookAlikes.pairs.length > 4 && (
+              <button className="pill-link" onClick={() => setBrowsePairs(true)}>
+                All {lookAlikes.pairs.length}
+                <IconChevron />
+              </button>
+            )}
           </div>
-          <p className="muted small" style={{ margin: '6px 0 8px' }}>
-            {lookAlikes.usingFallback
-              ? 'Pick between two similar kanji. Earns half the unlock time of writing.'
-              : lookAlikes.flaggedKanjiCount > 0
-                ? `${lookAlikes.flaggedKanjiCount} missed/lapsed kanji from Anki matched with look-alikes · earns ½ writing time.`
-                : 'Spot the difference between similar kanji from your Anki deck · earns ½ writing time.'}
-            {lookAlikes.doneToday > 0 ? ` ${lookAlikes.doneToday} practiced today.` : ''}
-          </p>
-          <ul className="list">
+
+          <div className="pair-grid">
             {topPairs.slice(0, 4).map((p) => (
-              <PairRow
+              <PairChip
                 key={p.key}
                 pair={p}
                 onPick={() => startLookAlikes([p], lookAlikes.kanjiWords, `${p.a} vs ${p.b}`)}
               />
             ))}
-          </ul>
-          <div className="row" style={{ marginTop: 12 }}>
-            <button
-              className="btn dark"
-              style={{ flex: 1 }}
-              onClick={() => startLookAlikes(topPairs, lookAlikes.kanjiWords, 'Look-alikes')}
-            >
-              Start look-alikes · {topPairs.length} pairs
-            </button>
-            {lookAlikes.pairs.length > 4 && (
-              <button className="btn" onClick={() => setBrowsePairs(true)}>All · {lookAlikes.pairs.length}</button>
-            )}
           </div>
+
+          <button
+            className="btn indigo block cta"
+            onClick={() => startLookAlikes(topPairs, lookAlikes.kanjiWords, 'Look-alikes')}
+          >
+            <span className="cta-main">
+              <IconCompare />
+              <span>Spot pairs</span>
+            </span>
+            <span className="cta-right">
+              <span className="btn-count">{topPairs.length}</span>
+              <IconArrowRight />
+            </span>
+          </button>
         </div>
       )}
 
-      {(allDone || plan.more.length > 0 || drillable.length > 0) && s.items.size > 0 && (
-        <div className="card">
-          <h3>Extra practice</h3>
-          <ul className="list">
-            {drillable.length > 0 && (
-              <ExtraRow
-                title="Drill today's words"
-                sub={`Write the ${drillable.length} ${drillable.length === 1 ? 'word' : 'words'} from today again · doesn't change their schedule`}
-                onClick={() => start(writtenToday(s.items.values(), t), "Today's drill", true)}
-              />
-            )}
-            {plan.more.length > 0 && (
-              <ExtraRow
-                title="More due words"
-                sub={`${plan.more.length} waiting`}
-                onClick={() => start(plan.more.slice(0, s.settings.dailyCount).map((c) => c.item), 'More due')}
-              />
-            )}
-            {ahead.length > 0 && (
-              <ExtraRow title="Review ahead" sub="Words you've already written, soonest due first" onClick={() => start(ahead, 'Review ahead')} />
-            )}
-            <ExtraRow title="Pick from Jōyō kanji" sub="Choose any character" onClick={goLibrary} />
-          </ul>
+      {showModes && (
+        <div className="mode-grid">
+          {drillable.length > 0 && (
+            <button
+              className="mode-tile ochre"
+              onClick={() => start(writtenToday(s.items.values(), t), "Today's drill", true)}
+            >
+              <span className="mode-ico"><IconRepeat /></span>
+              <span className="mode-text">
+                <div className="mode-title">Drill</div>
+                <div className="mode-sub">{drillable.length} today</div>
+              </span>
+            </button>
+          )}
+          {plan.more.length > 0 && (
+            <button
+              className="mode-tile red"
+              onClick={() => start(plan.more.slice(0, s.settings.dailyCount).map((c) => c.item), 'More due')}
+            >
+              <span className="mode-ico"><IconStack /></span>
+              <span className="mode-text">
+                <div className="mode-title">More due</div>
+                <div className="mode-sub">{plan.more.length} left</div>
+              </span>
+            </button>
+          )}
+          {ahead.length > 0 && (
+            <button
+              className="mode-tile green"
+              onClick={() => start(ahead, 'Review ahead')}
+            >
+              <span className="mode-ico"><IconAhead /></span>
+              <span className="mode-text">
+                <div className="mode-title">Ahead</div>
+                <div className="mode-sub">{ahead.length} ready</div>
+              </span>
+            </button>
+          )}
+          <button className="mode-tile blue" onClick={goLibrary}>
+            <span className="mode-ico"><IconGrid /></span>
+            <span className="mode-text">
+              <div className="mode-title">Jōyō</div>
+              <div className="mode-sub">Browse</div>
+            </span>
+          </button>
         </div>
       )}
 
-      <div className="card">
+      <div className="card" style={{ padding: '13px 16px' }}>
         <div className="spread">
           <div>
-            <h3 style={{ margin: 0 }}>Time</h3>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>Time</div>
             <div className="muted small">
-              {formatMinutes(s.earnedToday)} earned today · {formatMinutes(Math.max(0, spendable()))} available
-              {s.settings.maxDebt > 0 ? ' incl. debt' : ''}
+              +{formatMinutes(s.earnedToday)} today · {formatMinutes(Math.max(0, spendable()))} avail.
             </div>
           </div>
-          <button className="btn sm" onClick={goTime}>Unlock</button>
+          <button className="btn sm" onClick={goTime}>
+            <IconUnlock /> Unlock
+          </button>
         </div>
       </div>
 
-      <div className="muted small" style={{ padding: '0 4px' }}>
-        {importAge === null ? 'No Anki import yet.' : importAge === 0 ? 'Anki data imported today.' : `Anki data is ${importAge} day${importAge > 1 ? 's' : ''} old.`}{' '}
-        {offline && (offline.missing === 0 ? `Strokes for the next ${s.settings.prefetchDays} days are saved offline.` : `${offline.missing} kanji not saved offline yet.`)}
+      <div className="status-strip">
+        <span className="status-item">
+          <span className={`dot${importAge === 0 ? ' ok' : ''}`} />
+          {importAge === null ? 'No Anki' : importAge === 0 ? 'Anki · today' : `Anki · ${importAge}d ago`}
+        </span>
+        {offline && (
+          <span className="status-item">
+            <span className={`dot${offline.missing === 0 ? ' ok' : ' due'}`} />
+            {offline.missing === 0 ? 'Offline · ready' : `${offline.missing} uncached`}
+          </span>
+        )}
       </div>
-
-      <button className="btn ghost" style={{ marginTop: 10 }} onClick={goLibrary}>
-        <IconPlus /> Add a word or kanji
-      </button>
 
       {browsePairs && lookAlikes && (
         <Sheet onClose={() => setBrowsePairs(false)}>
@@ -233,6 +294,26 @@ export function Home({ start, startLookAlikes, goLibrary, goTime, goSettings }: 
   );
 }
 
+function PairChip({ pair, onPick }: { pair: LookAlikePair; onPick: () => void }) {
+  const mA = shortMeaning(kanjiInfo(pair.a)?.meaning);
+  const mB = shortMeaning(kanjiInfo(pair.b)?.meaning);
+  const desc = [mA, mB].filter(Boolean).join(' / ');
+  const cls = PAIR_REASON_CLASS[pair.reason];
+  return (
+    <button className="pair-pill" onClick={onPick}>
+      <span className="pair-pill-top">
+        <span className="pair-pill-chars jp">
+          <span className="pair-a">{pair.a}</span>
+          <span className="pair-sep">・</span>
+          <span className="pair-b">{pair.b}</span>
+        </span>
+        {cls && <span className={`dot ${cls}`} title={PAIR_REASON_LABEL[pair.reason]} />}
+      </span>
+      <span className="pair-pill-gloss">{desc || `${Math.round(pair.likeness * 100)}% alike`}</span>
+    </button>
+  );
+}
+
 function PairRow({ pair, onPick }: { pair: LookAlikePair; onPick: () => void }) {
   const mA = shortMeaning(kanjiInfo(pair.a)?.meaning);
   const mB = shortMeaning(kanjiInfo(pair.b)?.meaning);
@@ -243,7 +324,7 @@ function PairRow({ pair, onPick }: { pair: LookAlikePair; onPick: () => void }) 
         <span className="pair-glyph jp">{pair.a}<span className="muted">・</span>{pair.b}</span>
         <span className="meta">
           <div className="small" style={{ fontWeight: 600 }}>{desc || `${Math.round(pair.likeness * 100)}% alike`}</div>
-          <div className="muted small">{Math.round(pair.likeness * 100)}% similar shape</div>
+          <div className="muted small">{Math.round(pair.likeness * 100)}% alike</div>
         </span>
         <span className={`tag ${PAIR_REASON_CLASS[pair.reason]}`}>{PAIR_REASON_LABEL[pair.reason]}</span>
         <IconChevron />
@@ -277,10 +358,10 @@ function BrowsePairsSheet({
         <h2 style={{ margin: 0, fontFamily: 'var(--serif)' }}>Look-alikes</h2>
         {list.length > 0 && (
           <button
-            className="btn sm primary"
-            onClick={() => onStartBatch(list.slice(0, 6), filter === 'flagged' ? 'Flagged look-alikes' : 'Look-alikes')}
+            className="btn sm indigo"
+            onClick={() => onStartBatch(list.slice(0, 6), filter === 'flagged' ? 'Missed look-alikes' : 'Look-alikes')}
           >
-            Practice top {Math.min(6, list.length)}
+            <IconCompare /> Top {Math.min(6, list.length)}
           </button>
         )}
       </div>
@@ -290,7 +371,7 @@ function BrowsePairsSheet({
           <button className={filter === 'flagged' ? 'on' : ''} onClick={() => setFilter('flagged')}>Missed · {flaggedCount}</button>
         )}
         {deckPairCount > 0 && (
-          <button className={filter === 'deck' ? 'on' : ''} onClick={() => setFilter('deck')}>Both in Anki · {deckPairCount}</button>
+          <button className={filter === 'deck' ? 'on' : ''} onClick={() => setFilter('deck')}>Anki · {deckPairCount}</button>
         )}
       </div>
       <div className="card" style={{ padding: '4px 14px', marginBottom: 0 }}>
@@ -323,20 +404,6 @@ function ItemList({ list, onPick }: { list: Candidate[]; onPick: (item: Item) =>
         </li>
       ))}
     </ul>
-  );
-}
-
-function ExtraRow({ title, sub, onClick }: { title: string; sub: string; onClick: () => void }) {
-  return (
-    <li>
-      <button className="rowbtn" onClick={onClick}>
-        <span className="meta">
-          <div style={{ fontWeight: 600 }}>{title}</div>
-          <div className="muted small">{sub}</div>
-        </span>
-        <IconChevron />
-      </button>
-    </li>
   );
 }
 

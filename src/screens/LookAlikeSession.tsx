@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { IconBack, IconSpeaker } from '../components/icons';
+import { IconArrowRight, IconBack, IconCheck, IconCompare, IconSpeaker, IconToday } from '../components/icons';
 import { NoteInline } from '../components/NoteField';
 import { StrokeView } from '../components/StrokeView';
 import { useStrokes } from '../components/ui';
@@ -149,7 +149,7 @@ export function LookAlikeSession({ pairs, kanjiWords, title, onExit, onMore, onW
         <div style={{ flex: 1 }}>
           <div style={{ fontWeight: 700, fontSize: 15 }}>{title}</div>
           <div className="sub">
-            {Math.min(idx + 1, queue.length)} / {queue.length} · {halfRateLabel} time (½ writing)
+            {Math.min(idx + 1, queue.length)} / {queue.length} · ½×
           </div>
         </div>
         <span className="chip live">+{formatMinutes(earned)}</span>
@@ -237,20 +237,18 @@ function PromptCard({ q, revealed, speakOn }: { q: LookAlikeQuestion; revealed: 
 
   const reasonBadge =
     q.pair.reason === 'mixup'
-      ? 'Past mix-up'
+      ? 'Mix-up'
       : q.pair.reason === 'flagged'
-        ? 'From Anki misses'
-        : q.pair.bothInDeck
-          ? 'Both in Anki'
-          : q.pair.aInDeck || q.pair.bInDeck
-            ? 'In your Anki'
-            : null;
+        ? 'Missed'
+        : q.pair.bothInDeck || q.pair.aInDeck || q.pair.bInDeck
+          ? 'Anki'
+          : null;
 
   return (
     <div className="card">
       <div className="spread" style={{ marginBottom: 6 }}>
-        <p className="eyebrow" style={{ margin: 0 }}>
-          {multiCharWord ? 'Which kanji completes this word?' : 'Which kanji matches this meaning?'}
+        <p className="eyebrow blue" style={{ margin: 0 }}>
+          {multiCharWord ? 'Complete' : 'Match'}
         </p>
         {reasonBadge && <span className={`tag ${q.pair.reason === 'flagged' || q.pair.reason === 'mixup' ? 'failed' : 'due'}`}>{reasonBadge}</span>}
       </div>
@@ -360,7 +358,7 @@ function ContrastPanel({
 
         {diffTarget && (
           <div className="small" style={{ color: '#b9ad9f', textAlign: 'center', margin: '8px 0 10px' }}>
-            Highlighted strokes show where the two shapes differ.
+            Red strokes mark the difference
           </div>
         )}
 
@@ -385,7 +383,9 @@ function ContrastPanel({
           <span className="jp">{q.target}</span> vs <span className="jp">{q.distractor}</span> comes back at the end of this session.
         </p>
       )}
-      <button className="btn primary block" onClick={onNext}>Next</button>
+      <button className="btn primary block" onClick={onNext}>
+        Next <IconArrowRight />
+      </button>
     </>
   );
 }
@@ -463,12 +463,18 @@ function Summary({
         <div className="muted small">added to your time ({halfRateLabel}, ½ writing rate)</div>
       </div>
       {missed.length > 0 && onWriteMissed && (
-        <button className="btn block" style={{ marginBottom: 10 }} onClick={() => onWriteMissed(missed)}>
-          Write the {missed.length} mixed-up kanji
+        <button className="btn soft-red block" style={{ marginBottom: 10 }} onClick={() => onWriteMissed(missed)}>
+          <IconToday /> Write missed · {missed.length}
         </button>
       )}
-      {onMore && <button className="btn block" style={{ marginBottom: 10 }} onClick={onMore}>Practice more pairs</button>}
-      <button className="btn primary block" onClick={onDone}>Done</button>
+      {onMore && (
+        <button className="btn indigo block" style={{ marginBottom: 10 }} onClick={onMore}>
+          <IconCompare /> More pairs
+        </button>
+      )}
+      <button className="btn primary block" onClick={onDone}>
+        <IconCheck /> Done
+      </button>
     </div>
   );
 }

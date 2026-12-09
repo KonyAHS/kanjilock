@@ -174,8 +174,8 @@ export function App() {
         <div className="tabbar-inner">
           {TABS.map((t) => (
             <button key={t.id} className={`tab${tab === t.id ? ' on' : ''}`} onClick={() => setTab(t.id)}>
-              <t.icon />
-              {t.label}
+              <span className="tab-ico"><t.icon /></span>
+              <span>{t.label}</span>
             </button>
           ))}
         </div>

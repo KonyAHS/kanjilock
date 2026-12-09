@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { IconBack, IconSpeaker } from '../components/icons';
+import { IconArrowRight, IconBack, IconCheck, IconPenFree, IconRepeat, IconSpeaker, IconToday, IconTrace } from '../components/icons';
 import { KanjiDetail } from '../components/KanjiDetail';
 import { NoteInline } from '../components/NoteField';
 import { StrokeView } from '../components/StrokeView';
@@ -192,7 +192,10 @@ function Study({ item, onNext }: { item: Item; onNext: () => void }) {
           <KanjiDetail char={c} data={strokes[c]} />
         </div>
       ))}
-      <button className="btn primary block" onClick={onNext}>Write it</button>
+      <button className="btn primary block cta" onClick={onNext}>
+        <span className="cta-main"><IconToday /><span>Write</span></span>
+        <IconArrowRight />
+      </button>
     </div>
   );
 }
@@ -261,7 +264,7 @@ function Write({ entry: e, leniency, strictOrder, mistakesAllowed, freeDraw, spe
     <div>
       <div className="card">
         <p className="eyebrow" style={{ color: e.phase === 'trace' ? 'var(--green)' : 'var(--ink-2)' }}>
-          {e.phase === 'trace' ? 'Trace' : e.schedule ? 'Write from memory' : 'Once more'}
+          {e.phase === 'trace' ? 'Trace' : e.schedule ? 'Recall' : 'Retry'}
         </p>
         {item.sentence && item.sentence.includes(item.text) ? (
           <p className="prompt">
@@ -279,8 +282,7 @@ function Write({ entry: e, leniency, strictOrder, mistakesAllowed, freeDraw, spe
         </div>
       </div>
 
-      <div className="slots">
-        <span className="lbl">Your writing</span>
+      <div className="slots" aria-label="Kanji progress">
         {chars.map((c, i) => {
           if (!isKanji(c)) return <span key={i} className="slot kana jp">{c}</span>;
           const r = results[i];
@@ -295,8 +297,12 @@ function Write({ entry: e, leniency, strictOrder, mistakesAllowed, freeDraw, spe
 
       {graded === null && data && (
         <div className="seg" style={{ maxWidth: 260, margin: '0 auto 8px' }}>
-          <button className={freeDraw ? '' : 'on'} onClick={() => updateSettings({ freeDraw: false })}>Guided</button>
-          <button className={freeDraw ? 'on' : ''} onClick={() => updateSettings({ freeDraw: true })}>Free</button>
+          <button className={freeDraw ? '' : 'on'} onClick={() => updateSettings({ freeDraw: false })}>
+            <IconTrace /> Guided
+          </button>
+          <button className={freeDraw ? 'on' : ''} onClick={() => updateSettings({ freeDraw: true })}>
+            <IconPenFree /> Free
+          </button>
         </div>
       )}
 
@@ -363,7 +369,9 @@ function ResultPanel({ item, pass, results, chars, strokes, trace, onNext }: {
         })}
       </div>
       {!pass && !trace && <p className="muted small" style={{ textAlign: 'center' }}>{item.text} comes back at the end of this session and again tomorrow.</p>}
-      <button className="btn primary block" onClick={onNext}>Next</button>
+      <button className="btn primary block" onClick={onNext}>
+        Next <IconArrowRight />
+      </button>
     </>
   );
 }
@@ -378,8 +386,14 @@ function Summary({ stats, earned, onDone, onMore }: { stats: { pass: number; fai
         <div className="balance"><div className="num">+{formatMinutes(earned)}</div></div>
         <div className="muted small">added to your time</div>
       </div>
-      {onMore && <button className="btn block" style={{ marginBottom: 10 }} onClick={onMore}>Keep practicing</button>}
-      <button className="btn primary block" onClick={onDone}>Done</button>
+      {onMore && (
+        <button className="btn block" style={{ marginBottom: 10 }} onClick={onMore}>
+          <IconRepeat /> More
+        </button>
+      )}
+      <button className="btn primary block" onClick={onDone}>
+        <IconCheck /> Done
+      </button>
     </div>
   );
 }
