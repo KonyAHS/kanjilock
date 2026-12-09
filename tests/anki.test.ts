@@ -154,3 +154,31 @@ test('reduces Yomitan dictionary glossaries to their definitions', async () => {
   );
   assert.equal(cleanMeaning('<div>book</div><style>b{}</style>'), 'book');
 });
+
+test('keeps only the English definitions from bilingual 大辞林 entries', async () => {
+  const { cleanMeaning } = await import('../src/lib/ankiCore.ts');
+  const d = 'data-dictionary="daijirin4-gpt-6-luna en-jp"';
+  const meta = (label: string) => `<i class="yomitan-glossary-meta">(${label})</i> `;
+  const ruby = (r: string) => `<span data-sc-name="ルビG">(${r})</span>`;
+  const html =
+    `<div class="yomitan-glossary"><ol><li ${d}><div>${meta('daijirin4-gpt-6-luna en-jp')}<div>` +
+    `<span data-sc-name="見出部"><span data-sc-name="見出仮名">し</span><span data-sc-name="表記G">【<span data-sc-name="標準表記">使</span>】</span></span>` +
+    `<div data-sc-name="解説部"><div data-sc-name="品詞G">（名）スル</div>` +
+    `<div data-sc-name="語義G"><span data-sc-name="語義Gnum">①</span><span data-sc-name="語釈">A messenger; an envoy. つかい。使者。</span><div data-sc-name="用例">「<span data-sc-name="見出相当部">━</span>を立てる」</div></div>` +
+    `<div data-sc-name="語義G"><span data-sc-name="語義Gnum">②</span><span data-sc-name="補説G">〔<span data-sc-name="補説">①の意から</span>〕</span>` +
+    `<span data-sc-name="語釈">An abbreviation for “kebiishi” (検非違使${ruby('けびいし')}). 「検非違使${ruby('けびいし')}」の略。</span></div>` +
+    `<div data-sc-name="語義G"><span data-sc-name="語義Gnum">③</span><span data-sc-name="語釈"><span data-sc-name="専門">〘仏〙</span>In Buddhism, worldly passions (煩悩${ruby('ぼんのう')}). They lead people astray. <span data-sc-name="専門">〘仏〙</span>煩悩の異名。</span></div>` +
+    `</div></div></div></li>` +
+    `<li ${d}><div>${meta('daijirin4-gpt-6-luna en-jp')}<div><span data-sc-name="見出部"><span data-sc-name="漢字見出G">【<span data-sc-name="漢字見出">使</span>】</span><ul data-sc-name="漢字音G"><li data-sc-name="漢字音">シ<img alt="漢" src="x.svg"></li></ul></span>` +
+    `<div data-sc-name="解説部"><div data-sc-name="語義G"><span data-sc-name="語義Gnum">①</span><span data-sc-name="語釈">To use; to employ. つかう。</span>` +
+    `<div data-sc-name="熟語例G">「<span data-sc-name="熟語">使役</span>・<span data-sc-name="熟語">駆使</span>」</div></div>` +
+    `<div data-sc-name="語義G"><span data-sc-name="語義Gnum">②</span><span data-sc-name="語釈">使節の意。</span></div></div></div></div></li>` +
+    `<li ${d}><div>${meta('子, daijirin4-gpt-6-luna en-jp')}<div><ul><li><a data-hoshidicts-query="使者">使者</a></li></ul></div></div></li>` +
+    `<li ${d}><div>${meta('句, daijirin4-gpt-6-luna en-jp')}<div><a data-hoshidicts-query="使い果たす">使い果たす</a></div></div></li>` +
+    `</ol></div><br>使: use, send on a mission`;
+  assert.equal(
+    cleanMeaning(html),
+    '① A messenger; an envoy. ② An abbreviation for “kebiishi” (検非違使). ③ In Buddhism, worldly passions (煩悩). They lead people astray.' +
+      ' / ① To use; to employ. ② 使節の意。',
+  );
+});

@@ -75,6 +75,8 @@ function parseHtml(html: string): HNode {
 
 const attr = (n: HNode, name: string) => n.attrs.match(new RegExp(`${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i'))?.slice(1).find((v) => v != null);
 const sc = (n: HNode) => attr(n, 'data-sc-content');
+/** hoshidicts-style structured content (大辞林 exports) names its parts with data-sc-name. */
+const scName = (n: HNode) => attr(n, 'data-sc-name');
 
 function findAll(n: HNode, pred: (n: HNode) => boolean, out: HNode[] = [], descendIntoMatch = false): HNode[] {
   for (const c of n.children) {
@@ -88,7 +90,7 @@ function findAll(n: HNode, pred: (n: HNode) => boolean, out: HNode[] = [], desce
 /** Text of a node, minus styles, furigana and the given sc-content sections. */
 function textOf(n: HNode | string, drop: Set<string> = new Set()): string {
   if (typeof n === 'string') return n;
-  if (SKIP.has(n.tag) || drop.has(sc(n) ?? '')) return '';
+  if (SKIP.has(n.tag) || drop.has(sc(n) ?? '') || drop.has(scName(n) ?? '')) return '';
   const inner = n.children.map((c) => textOf(c, drop)).join('');
   return BLOCK.has(n.tag) ? ` ${inner} ` : inner;
 }
@@ -110,6 +112,40 @@ function structuredGlosses(entry: HNode): string | null {
     .filter(Boolean);
   return senses.length ? numbered([...new Set(senses)]) : null;
 }
+
+/** Inside a 大辞林 語釈: furigana, field labels like 〘仏〙, notes and cross-references. */
+const DEF_NOISE = new Set(['ルビG', '専門', '用例', '補説G', '参照G', '出典']);
+const SENTENCE_RE = /[^.。!?！？]+(?:[.。!?！？]+[)）」』"”’]*|$)\s*/g;
+
+/**
+ * Bilingual 大辞林 exports put the English translation first and the original Japanese after it
+ * ("To use; to employ. つかう。"). Keep the English sentences; a purely Japanese definition stays whole.
+ */
+function englishPart(t: string): string {
+  const out: string[] = [];
+  for (const s of t.match(SENTENCE_RE) ?? []) {
+    if (!/[A-Za-z]/.test(s)) break;
+    out.push(s.trim());
+  }
+  return out.length ? out.join(' ') : t;
+}
+
+/**
+ * 大辞林-style entries (data-sc-name="語釈"): keep only the definitions, numbered per sense.
+ * Headword, part of speech, etymology, usage examples (「━を…」) and compound lists (「使役・使丁…」) drop out.
+ */
+function daijirinGlosses(entry: HNode): string | null {
+  const defs = findAll(entry, (n) => scName(n) === '語釈');
+  if (!defs.length) return null;
+  const senses = defs
+    .map((d) => englishPart(cleanField(textOf(d, DEF_NOISE)).replace(/^(?:〔[^〕]*〕\s*)+/, '')))
+    .map((s) => s.replace(/\(\s*\)/g, '').replace(/\s+([.,;。、])/g, '$1').trim())
+    .filter(Boolean);
+  return senses.length ? numbered([...new Set(senses)]) : null;
+}
+
+/** Yomitan's "(子, …)" / "(句, …)" entries only link derived words and phrases (処断刑, 誠にもって …). */
+const isChildEntry = (entry: HNode) => /^\s*\((?:子|句)[,、]/.test(cleanField(textOf(findAll(entry, (n) => n.tag === 'i')[0] ?? '')));
 
 const NOISE = new Set(['attribution', 'forms', 'forms-label', 'example-sentence', 'xref', 'xref-glossary', 'antonym', 'references', 'extra-info']);
 const MAX_PLAIN = 160;
@@ -138,7 +174,8 @@ export function cleanMeaning(html: string): string {
   if (!entries.length) entries = [root];
   const out: string[] = [];
   for (const e of entries) {
-    const s = structuredGlosses(e) ?? plainGloss(e);
+    if (isChildEntry(e)) continue;
+    const s = daijirinGlosses(e) ?? structuredGlosses(e) ?? plainGloss(e);
     if (s && !out.includes(s)) out.push(s);
   }
   return out.join(' / ');
