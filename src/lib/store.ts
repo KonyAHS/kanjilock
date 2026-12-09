@@ -4,7 +4,8 @@ import { db, kvGet, kvSet } from './db';
 import { dayKeyOf } from './date';
 import { kanjiIn, prefetchChars } from './kanjivg';
 import { applyReview, upcoming } from './scheduler';
-import { DEFAULT_SETTINGS, type Item, type LedgerEntry, type Review, type Settings, type UnlockState } from './types';
+import { applyLookAlikeReview, pairKey } from './similar';
+import { DEFAULT_SETTINGS, type Item, type LedgerEntry, type MixupStat, type Review, type Settings, type UnlockState } from './types';
 
 export interface State {
   ready: boolean;
@@ -19,6 +20,8 @@ export interface State {
   day: string;
   /** Memory notes, keyed by kanji. */
   notes: Map<string, string>;
+  /** Look-alike pair stats, keyed by pairKey(a, b). */
+  mixups: Record<string, MixupStat>;
 }
 
 let state: State = {
@@ -32,6 +35,7 @@ let state: State = {
   now: Date.now(),
   day: '',
   notes: new Map(),
+  mixups: {},
 };
 const listeners = new Set<() => void>();
 
@@ -51,13 +55,14 @@ export const today = () => dayKeyOf(Date.now(), state.settings.rolloverHour);
 
 export async function init() {
   const d = await db();
-  const [items, settings, unlock, ledger, lastImport, notes] = await Promise.all([
+  const [items, settings, unlock, ledger, lastImport, notes, mixups] = await Promise.all([
     d.getAll('items'),
     kvGet<Partial<Settings>>('settings'),
     kvGet<UnlockState | null>('unlock'),
     d.getAll('ledger'),
     kvGet<number>('lastImport'),
     d.getAll('notes'),
+    kvGet<Record<string, MixupStat>>('mixups'),
   ]);
   const s = { ...DEFAULT_SETTINGS, ...settings };
   if (s.shortcutName === 'KanjiLock Unlock') s.shortcutName = DEFAULT_SETTINGS.shortcutName;
@@ -74,6 +79,7 @@ export async function init() {
     lastImport: lastImport ?? null,
     day: t,
     notes: new Map(notes.map((n) => [n.char, n.text])),
+    mixups: mixups ?? {},
   });
   navigator.storage?.persist?.().catch(() => {});
   setInterval(() => {
@@ -154,20 +160,27 @@ export async function recordResult(item: Item, pass: boolean, mistakes: number, 
   }
 }
 
+export async function recordLookAlikeResult(a: string, b: string, correct: boolean) {
+  const key = pairKey(a, b);
+  const next = { ...state.mixups, [key]: applyLookAlikeReview(state.mixups[key], correct, today()) };
+  await kvSet('mixups', next);
+  set({ mixups: next });
+}
+
 // ---------- Time wallet ----------
 
 let lastEarn: LedgerEntry | null = null;
 
-async function addLedger(e: Omit<LedgerEntry, 'id'>) {
+async function addLedger(e: Omit<LedgerEntry, 'id'>, foldLabel = 'Practice') {
   const d = await db();
-  if (e.kind === 'earn' && lastEarn && e.ts - lastEarn.ts < 20 * 60_000) {
-    // Fold consecutive practice into one history entry.
-    lastEarn = { ...lastEarn, ts: e.ts, minutes: lastEarn.minutes + e.minutes, note: 'Practice' };
+  if (e.kind === 'earn' && lastEarn && lastEarn.note === foldLabel && e.ts - lastEarn.ts < 20 * 60_000) {
+    // Fold consecutive practice of the same mode into one history entry.
+    lastEarn = { ...lastEarn, ts: e.ts, minutes: lastEarn.minutes + e.minutes, note: foldLabel };
     await d.put('ledger', lastEarn);
   } else {
-    const id = await d.add('ledger', e);
-    lastEarn = e.kind === 'earn' ? { ...e, id, note: 'Practice' } : null;
-    if (lastEarn) await d.put('ledger', lastEarn);
+    const entry = e.kind === 'earn' ? { ...e, note: foldLabel } : e;
+    const id = await d.add('ledger', entry);
+    lastEarn = e.kind === 'earn' ? { ...entry, id } : null;
   }
   set({
     balance: state.balance + e.minutes,
@@ -175,9 +188,9 @@ async function addLedger(e: Omit<LedgerEntry, 'id'>) {
   });
 }
 
-export async function earn(activeMs: number, note: string) {
-  const minutes = (activeMs / 60_000) * state.settings.earnRatio;
-  if (minutes > 0) await addLedger({ ts: Date.now(), kind: 'earn', minutes, note });
+export async function earn(activeMs: number, note: string, rate = 1, label = 'Practice') {
+  const minutes = (activeMs / 60_000) * state.settings.earnRatio * rate;
+  if (minutes > 0) await addLedger({ ts: Date.now(), kind: 'earn', minutes, note }, label);
   return minutes;
 }
 
@@ -254,6 +267,7 @@ export async function exportBackup(): Promise<Blob> {
     ledger: await d.getAll('ledger'),
     reviews: await d.getAll('reviews'),
     notes: await d.getAll('notes'),
+    mixups: state.mixups,
     settings: state.settings,
     unlock: state.unlock,
   };
@@ -272,6 +286,7 @@ export async function importBackup(file: File) {
   for (const n of data.notes ?? []) await tx.objectStore('notes').put(n);
   await tx.objectStore('kv').put({ ...DEFAULT_SETTINGS, ...data.settings }, 'settings');
   await tx.objectStore('kv').put(data.unlock ?? null, 'unlock');
+  await tx.objectStore('kv').put(data.mixups ?? {}, 'mixups');
   await tx.done;
   location.reload();
 }

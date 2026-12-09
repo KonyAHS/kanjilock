@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { kanjiInfo, shortMeaning } from '../lib/kanjidata';
+import { similarOf } from '../lib/similar';
 import type { KanjiStrokes } from '../lib/types';
 import { NoteField } from './NoteField';
 import { StrokeView } from './StrokeView';
@@ -7,6 +8,7 @@ import { StrokeView } from './StrokeView';
 /** Kanji card: stroke-order animation, components, readings, and the user's own memory note. */
 export function KanjiDetail({ char, data }: { char: string; data: KanjiStrokes | null | undefined }) {
   const info = kanjiInfo(char);
+  const similar = similarOf(char).slice(0, 6);
   const [replay, setReplay] = useState(0);
 
   return (
@@ -52,6 +54,19 @@ export function KanjiDetail({ char, data }: { char: string; data: KanjiStrokes |
           <div className="muted small">{data ? `${data.strokes.length} strokes` : 'No dictionary entry'}</div>
         )}
       </div>
+      {similar.length > 0 && (
+        <div className="card" style={{ marginBottom: 10, padding: '12px 14px' }}>
+          <div className="muted small" style={{ marginBottom: 8 }}>Looks like</div>
+          <div className="sim-chips">
+            {similar.map(([c, score]) => (
+              <span key={c} className="sim-chip" title={`${Math.round(score * 100)}% similar`}>
+                <b className="jp">{c}</b>
+                <span>{shortMeaning(kanjiInfo(c)?.meaning) || `${Math.round(score * 100)}%`}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
       <label className="field">
         <span>My note</span>
         <NoteField key={char} char={char} />

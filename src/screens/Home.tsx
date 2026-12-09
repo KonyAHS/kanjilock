@@ -1,8 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { IconChevron, IconPlus } from '../components/icons';
+import { Sheet, useKanjiData, useSimilarData } from '../components/ui';
 import { dayKeyOf, diffDays, formatMinutes } from '../lib/date';
+import { kanjiInfo, shortMeaning } from '../lib/kanjidata';
 import { cachedChars, kanjiIn } from '../lib/kanjivg';
 import { planDay, reviewAhead, upcoming, writtenToday, type Candidate, type Reason } from '../lib/scheduler';
+import {
+  analyzeDeckLookAlikes,
+  fallbackLookAlikePairs,
+  LOOK_ALIKE_EARN_RATE,
+  type LookAlikePair,
+  type PairReason,
+} from '../lib/similar';
 import { spendable, today, useStore } from '../lib/store';
 import type { Item } from '../lib/types';
 import { itemMeaning } from './Session';
@@ -14,24 +23,56 @@ export const REASON_LABEL: Record<Reason, string> = {
   due: 'Due',
 };
 
+const PAIR_REASON_LABEL: Record<PairReason, string> = {
+  mixup: 'Mix-up',
+  flagged: 'Anki miss',
+  new: 'New in Anki',
+  deck: 'In Anki',
+  similar: 'Similar',
+};
+
+const PAIR_REASON_CLASS: Record<PairReason, string> = {
+  mixup: 'failed',
+  flagged: 'failed',
+  new: 'learned',
+  deck: 'due',
+  similar: '',
+};
+
 interface Props {
   start: (items: Item[], title: string, drill?: boolean) => void;
+  startLookAlikes: (pairs: LookAlikePair[], kanjiWords: Map<string, Item[]>, title: string) => void;
   goLibrary: () => void;
   goTime: () => void;
   goSettings: () => void;
 }
 
-export function Home({ start, goLibrary, goTime, goSettings }: Props) {
+export function Home({ start, startLookAlikes, goLibrary, goTime, goSettings }: Props) {
   const s = useStore();
+  const similar = useSimilarData();
+  const kanjiData = useKanjiData();
   const t = today();
+  const [browsePairs, setBrowsePairs] = useState(false);
   const plan = useMemo(() => planDay(s.items.values(), t, s.settings.dailyCount), [s.items, t, s.settings.dailyCount]);
   const ahead = useMemo(() => reviewAhead(s.items.values(), t, s.settings.dailyCount), [s.items, t, s.settings.dailyCount]);
   const drillable = useMemo(() => writtenToday(s.items.values(), t), [s.items, t]);
+  const lookAlikes = useMemo(() => {
+    if (!similar) return null;
+    const analysis = analyzeDeckLookAlikes(s.items.values(), similar, s.mixups, t);
+    const pairs = analysis.pairs.length
+      ? analysis.pairs
+      : fallbackLookAlikePairs(similar, kanjiData, s.mixups, t, 20);
+    return { ...analysis, pairs, usingFallback: analysis.pairs.length === 0 };
+  }, [similar, kanjiData, s.items, s.mixups, t]);
   const offline = useOfflineStatus();
   const total = plan.doneToday + plan.core.length;
   const allDone = plan.core.length === 0;
   const importAge = s.lastImport ? diffDays(t, dayKeyOf(s.lastImport, s.settings.rolloverHour)) : null;
   const debt = s.balance < 0;
+  const halfRate = s.settings.earnRatio * LOOK_ALIKE_EARN_RATE;
+  const halfRateLabel = Number.isInteger(halfRate) ? `×${halfRate}` : `×${halfRate.toFixed(1)}`;
+  const batchSize = Math.max(4, s.settings.dailyCount);
+  const topPairs = lookAlikes ? lookAlikes.pairs.slice(0, batchSize) : [];
 
   return (
     <div>
@@ -77,6 +118,50 @@ export function Home({ start, goLibrary, goTime, goSettings }: Props) {
               </button>
             </>
           )}
+        </div>
+      )}
+
+      {lookAlikes && topPairs.length > 0 && (
+        <div className="card">
+          <div className="spread">
+            <p className="eyebrow" style={{ margin: 0, color: 'var(--blue)' }}>Look-alikes · {halfRateLabel} time</p>
+            <span className="muted small">
+              {lookAlikes.usingFallback
+                ? 'Common Jōyō'
+                : lookAlikes.deckPairCount > 0
+                  ? `${lookAlikes.deckPairCount} pairs in Anki`
+                  : `${lookAlikes.pairs.length} matched`}
+            </span>
+          </div>
+          <p className="muted small" style={{ margin: '6px 0 8px' }}>
+            {lookAlikes.usingFallback
+              ? 'Pick between two similar kanji. Earns half the unlock time of writing.'
+              : lookAlikes.flaggedKanjiCount > 0
+                ? `${lookAlikes.flaggedKanjiCount} missed/lapsed kanji from Anki matched with look-alikes · earns ½ writing time.`
+                : 'Spot the difference between similar kanji from your Anki deck · earns ½ writing time.'}
+            {lookAlikes.doneToday > 0 ? ` ${lookAlikes.doneToday} practiced today.` : ''}
+          </p>
+          <ul className="list">
+            {topPairs.slice(0, 4).map((p) => (
+              <PairRow
+                key={p.key}
+                pair={p}
+                onPick={() => startLookAlikes([p], lookAlikes.kanjiWords, `${p.a} vs ${p.b}`)}
+              />
+            ))}
+          </ul>
+          <div className="row" style={{ marginTop: 12 }}>
+            <button
+              className="btn dark"
+              style={{ flex: 1 }}
+              onClick={() => startLookAlikes(topPairs, lookAlikes.kanjiWords, 'Look-alikes')}
+            >
+              Start look-alikes · {topPairs.length} pairs
+            </button>
+            {lookAlikes.pairs.length > 4 && (
+              <button className="btn" onClick={() => setBrowsePairs(true)}>All · {lookAlikes.pairs.length}</button>
+            )}
+          </div>
         </div>
       )}
 
@@ -127,6 +212,96 @@ export function Home({ start, goLibrary, goTime, goSettings }: Props) {
       <button className="btn ghost" style={{ marginTop: 10 }} onClick={goLibrary}>
         <IconPlus /> Add a word or kanji
       </button>
+
+      {browsePairs && lookAlikes && (
+        <Sheet onClose={() => setBrowsePairs(false)}>
+          <BrowsePairsSheet
+            pairs={lookAlikes.pairs}
+            deckPairCount={lookAlikes.deckPairCount}
+            onPick={(p) => {
+              setBrowsePairs(false);
+              startLookAlikes([p], lookAlikes.kanjiWords, `${p.a} vs ${p.b}`);
+            }}
+            onStartBatch={(list, title) => {
+              setBrowsePairs(false);
+              startLookAlikes(list, lookAlikes.kanjiWords, title);
+            }}
+          />
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+function PairRow({ pair, onPick }: { pair: LookAlikePair; onPick: () => void }) {
+  const mA = shortMeaning(kanjiInfo(pair.a)?.meaning);
+  const mB = shortMeaning(kanjiInfo(pair.b)?.meaning);
+  const desc = [mA, mB].filter(Boolean).join(' / ');
+  return (
+    <li>
+      <button className="rowbtn" onClick={onPick}>
+        <span className="pair-glyph jp">{pair.a}<span className="muted">・</span>{pair.b}</span>
+        <span className="meta">
+          <div className="small" style={{ fontWeight: 600 }}>{desc || `${Math.round(pair.likeness * 100)}% alike`}</div>
+          <div className="muted small">{Math.round(pair.likeness * 100)}% similar shape</div>
+        </span>
+        <span className={`tag ${PAIR_REASON_CLASS[pair.reason]}`}>{PAIR_REASON_LABEL[pair.reason]}</span>
+        <IconChevron />
+      </button>
+    </li>
+  );
+}
+
+function BrowsePairsSheet({
+  pairs,
+  deckPairCount,
+  onPick,
+  onStartBatch,
+}: {
+  pairs: LookAlikePair[];
+  deckPairCount: number;
+  onPick: (pair: LookAlikePair) => void;
+  onStartBatch: (pairs: LookAlikePair[], title: string) => void;
+}) {
+  const [filter, setFilter] = useState<'all' | 'flagged' | 'deck'>('all');
+  const flaggedCount = useMemo(() => pairs.filter((p) => p.reason === 'flagged' || p.reason === 'mixup').length, [pairs]);
+  const list = useMemo(() => {
+    if (filter === 'flagged') return pairs.filter((p) => p.reason === 'flagged' || p.reason === 'mixup');
+    if (filter === 'deck') return pairs.filter((p) => p.bothInDeck);
+    return pairs;
+  }, [pairs, filter]);
+
+  return (
+    <div>
+      <div className="spread" style={{ marginBottom: 10 }}>
+        <h2 style={{ margin: 0, fontFamily: 'var(--serif)' }}>Look-alikes</h2>
+        {list.length > 0 && (
+          <button
+            className="btn sm primary"
+            onClick={() => onStartBatch(list.slice(0, 6), filter === 'flagged' ? 'Flagged look-alikes' : 'Look-alikes')}
+          >
+            Practice top {Math.min(6, list.length)}
+          </button>
+        )}
+      </div>
+      <div className="seg">
+        <button className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>All · {pairs.length}</button>
+        {flaggedCount > 0 && (
+          <button className={filter === 'flagged' ? 'on' : ''} onClick={() => setFilter('flagged')}>Missed · {flaggedCount}</button>
+        )}
+        {deckPairCount > 0 && (
+          <button className={filter === 'deck' ? 'on' : ''} onClick={() => setFilter('deck')}>Both in Anki · {deckPairCount}</button>
+        )}
+      </div>
+      <div className="card" style={{ padding: '4px 14px', marginBottom: 0 }}>
+        {list.length === 0 ? (
+          <div className="empty">No pairs in this view.</div>
+        ) : (
+          <ul className="list">
+            {list.slice(0, 120).map((p) => <PairRow key={p.key} pair={p} onPick={() => onPick(p)} />)}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

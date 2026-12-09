@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { getStrokes } from '../lib/kanjivg';
 import { loadKanjiData, type KanjiInfo } from '../lib/kanjidata';
+import { loadSimilarData, type SimilarMap } from '../lib/similar';
 import type { KanjiStrokes } from '../lib/types';
 
 export function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
@@ -51,6 +52,14 @@ export function useKanjiData() {
   const [data, setData] = useState<Map<string, KanjiInfo> | null>(null);
   useEffect(() => {
     loadKanjiData().then(setData).catch(() => setData(new Map()));
+  }, []);
+  return data;
+}
+
+export function useSimilarData() {
+  const [data, setData] = useState<SimilarMap | null>(null);
+  useEffect(() => {
+    loadSimilarData().then(setData).catch(() => setData(new Map()));
   }, []);
   return data;
 }
