@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { IconChevron, IconLock, IconRefresh, IconUnlock } from '../components/icons';
 import { toast } from '../components/ui';
 import { formatMinutes } from '../lib/date';
 import { endUnlock, recentLedger, shortcutUrl, spendable, startUnlock, useStore } from '../lib/store';
@@ -69,8 +70,12 @@ export function Time({ goSetup }: { goSetup: () => void }) {
             <div className="muted small">until {new Date(s.unlock.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
           </div>
           <div className="row" style={{ marginTop: 12 }}>
-            <button className="btn" style={{ flex: 1 }} onClick={() => go(shortcutUrl(s.unlock!.until))}>Resend to Shortcuts</button>
-            <button className="btn dark" style={{ flex: 1 }} onClick={async () => go(await endUnlock())}>Lock now</button>
+            <button className="btn" style={{ flex: 1 }} onClick={() => go(shortcutUrl(s.unlock!.until))}>
+              <IconRefresh /> Resend
+            </button>
+            <button className="btn dark" style={{ flex: 1 }} onClick={async () => go(await endUnlock())}>
+              <IconLock /> Lock
+            </button>
           </div>
           <div className="muted small" style={{ marginTop: 8 }}>Locking early gives back the unused whole minutes.</div>
         </div>
@@ -91,7 +96,9 @@ export function Time({ goSetup }: { goSetup: () => void }) {
             value={custom}
             onChange={(e) => setCustom(e.target.value.replace(/\D/g, ''))}
           />
-          <button className="btn primary" onClick={() => unlock(Number(custom))} disabled={!custom}>Unlock</button>
+          <button className="btn primary" onClick={() => unlock(Number(custom))} disabled={!custom}>
+            <IconUnlock /> Unlock
+          </button>
         </div>
         {confirmDebt !== null && (
           <div className="card" style={{ marginTop: 12, marginBottom: 0, background: 'var(--accent-soft)', borderColor: 'transparent', boxShadow: 'none' }}>
@@ -104,9 +111,13 @@ export function Time({ goSetup }: { goSetup: () => void }) {
             </div>
           </div>
         )}
-        <div className="muted small" style={{ marginTop: 10 }}>
-          Every minute of active writing earns {s.settings.earnRatio} min (look-alikes earn {Number((s.settings.earnRatio * 0.5).toFixed(2))} min).{' '}
-          <button className="btn ghost sm" style={{ padding: 0 }} onClick={goSetup}>Lock setup</button>
+        <div className="spread" style={{ marginTop: 12 }}>
+          <span className="muted small">
+            Write ×{s.settings.earnRatio} · Pairs ×{Number((s.settings.earnRatio * 0.5).toFixed(2))}
+          </span>
+          <button className="pill-link" onClick={goSetup}>
+            Setup <IconChevron />
+          </button>
         </div>
       </div>
 

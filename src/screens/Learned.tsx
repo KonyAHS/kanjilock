@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { IconBack, IconChevron } from '../components/icons';
+import { IconBack, IconChevron, IconNote, IconPlus, IconToday, IconTrace } from '../components/icons';
 import { KanjiDetail } from '../components/KanjiDetail';
 import { Sheet, useKanjiData, useStrokes } from '../components/ui';
 import { addDays } from '../lib/date';
@@ -120,14 +120,17 @@ export function Learned({ start, openChar, onOpened }: Props) {
     <div>
       <div className="top">
         <div style={{ flex: 1 }}>
-          <div className="sub">What you wrote, and how you remember it</div>
           <h1>覚え</h1>
         </div>
       </div>
 
       <div className="seg">
-        <button className={mode === 'day' ? 'on' : ''} onClick={() => setMode('day')}>Learned</button>
-        <button className={mode === 'notes' ? 'on' : ''} onClick={() => setMode('notes')}>My notes · {s.notes.size}</button>
+        <button className={mode === 'day' ? 'on' : ''} onClick={() => setMode('day')}>
+          <IconToday /> Learned
+        </button>
+        <button className={mode === 'notes' ? 'on' : ''} onClick={() => setMode('notes')}>
+          <IconNote /> Notes · {s.notes.size}
+        </button>
       </div>
 
       {mode === 'day' ? (
@@ -152,36 +155,41 @@ export function Learned({ start, openChar, onOpened }: Props) {
           ) : (
             <>
               <div className="card">
-                <div className="spread">
-                  <h3 style={{ margin: 0 }}>Kanji · {sum.kanji.length}</h3>
-                  <span className="muted small">Tap one to write it again</span>
+                <div className="spread" style={{ marginBottom: 4 }}>
+                  <h3 style={{ margin: 0 }}>Kanji</h3>
+                  <span className="pill-badge">{sum.kanji.length}</span>
                 </div>
                 <ul className="list">
                   {sum.kanji.map((k) => (
                     <KanjiListRow key={k.char} char={k.char} note={s.notes.get(k.char)} missed={k.missed} onPick={() => setOpen(k.char)} />
                   ))}
                 </ul>
-                <button
-                  className="btn primary block"
-                  style={{ marginTop: 12 }}
-                  onClick={() => writeKanji(shuffle(sum.kanji.map((k) => k.char)), false, `Kanji · ${label}`)}
-                >
-                  Write all {sum.kanji.length} from memory
-                </button>
-                {sum.kanji.some((k) => k.missed) && (
+                <div className="row" style={{ marginTop: 12 }}>
                   <button
-                    className="btn block"
-                    style={{ marginTop: 8 }}
-                    onClick={() => writeKanji(sum.kanji.filter((k) => k.missed).map((k) => k.char), true, 'Missed kanji')}
+                    className="btn primary"
+                    style={{ flex: 1 }}
+                    onClick={() => writeKanji(shuffle(sum.kanji.map((k) => k.char)), false, `Kanji · ${label}`)}
                   >
-                    Trace and write the missed ones
+                    <IconToday /> Recall · {sum.kanji.length}
                   </button>
-                )}
+                  {sum.kanji.some((k) => k.missed) && (
+                    <button
+                      className="btn soft-red"
+                      style={{ flex: 1 }}
+                      onClick={() => writeKanji(sum.kanji.filter((k) => k.missed).map((k) => k.char), true, 'Missed kanji')}
+                    >
+                      <IconTrace /> Missed · {sum.kanji.filter((k) => k.missed).length}
+                    </button>
+                  )}
+                </div>
               </div>
 
               {sum.words.length > 0 && (
                 <div className="card">
-                  <h3>Words · {sum.words.length}</h3>
+                  <div className="spread" style={{ marginBottom: 4 }}>
+                    <h3 style={{ margin: 0 }}>Words</h3>
+                    <span className="pill-badge">{sum.words.length}</span>
+                  </div>
                   <ul className="list">
                     {sum.words.map(({ item, missed }) => (
                       <li key={item.id}>
@@ -197,7 +205,6 @@ export function Learned({ start, openChar, onOpened }: Props) {
                       </li>
                     ))}
                   </ul>
-                  <p className="muted small" style={{ margin: '8px 0 0' }}>Writing here doesn't change when words come back.</p>
                 </div>
               )}
             </>
@@ -215,7 +222,7 @@ export function Learned({ start, openChar, onOpened }: Props) {
           />
           {newNoteChar && (
             <button className="btn block" style={{ marginBottom: 12 }} onClick={() => setOpen(newNoteChar)}>
-              Add a note for <span className="jp">{newNoteChar}</span>
+              <IconPlus /> Note for <span className="jp">{newNoteChar}</span>
             </button>
           )}
           <div className="card" style={{ padding: '6px 16px' }}>
@@ -272,8 +279,12 @@ function KanjiSheet({ char, words, onWrite }: { char: string; words: string[]; o
       <KanjiDetail char={char} data={strokes[char]} />
       {words.length > 0 && <p className="muted small" style={{ marginTop: 0 }}>In: <span className="jp">{words.join('、')}</span></p>}
       <div className="row">
-        <button className="btn" style={{ flex: 1 }} onClick={() => onWrite(true)}>Trace first</button>
-        <button className="btn primary" style={{ flex: 1 }} onClick={() => onWrite(false)}>Write from memory</button>
+        <button className="btn" style={{ flex: 1 }} onClick={() => onWrite(true)}>
+          <IconTrace /> Trace
+        </button>
+        <button className="btn primary" style={{ flex: 1 }} onClick={() => onWrite(false)}>
+          <IconToday /> Recall
+        </button>
       </div>
     </div>
   );
