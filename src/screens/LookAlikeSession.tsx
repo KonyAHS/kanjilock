@@ -55,6 +55,8 @@ export function LookAlikeSession({ pairs, kanjiWords, title, onExit, onMore, onW
   const retried = useRef(new Set<string>());
   const missedChars = useRef(new Set<string>());
   const timer = useActiveTimer();
+  const choicesRef = useRef<HTMLDivElement>(null);
+  const revealRef = useRef<HTMLDivElement>(null);
 
   const cur = queue[idx] as LookAlikeQuestion | undefined;
   const finished = !cur;
@@ -121,6 +123,24 @@ export function LookAlikeSession({ pairs, kanjiWords, title, onExit, onMore, onW
     setIdx((i) => i + 1);
   }, [timer]);
 
+  // After a pick, scroll the explanation and Next button into view (keeping the choices on screen).
+  useEffect(() => {
+    if (picked === null) return;
+    const raf = requestAnimationFrame(() => {
+      const reveal = revealRef.current;
+      const choices = choicesRef.current;
+      if (!reveal || !choices) return;
+      const margin = 16;
+      const toBottom = reveal.getBoundingClientRect().bottom - window.innerHeight + margin;
+      const toChoices = choices.getBoundingClientRect().top - margin;
+      const delta = Math.min(toBottom, toChoices);
+      if (delta <= 0) return;
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      window.scrollBy({ top: delta, behavior: reduce ? 'auto' : 'smooth' });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [picked, idx]);
+
   // Keyboard shortcuts: 1 / 2 to pick, Enter / Space for Next.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -170,7 +190,7 @@ export function LookAlikeSession({ pairs, kanjiWords, title, onExit, onMore, onW
         <>
           <PromptCard q={cur} revealed={picked !== null} speakOn={settings.speak} />
 
-          <div className="choices">
+          <div className="choices" ref={choicesRef}>
             {cur.options.map((ch) => {
               const isPicked = picked === ch;
               const isTarget = ch === cur.target;
@@ -195,13 +215,15 @@ export function LookAlikeSession({ pairs, kanjiWords, title, onExit, onMore, onW
           </div>
 
           {picked !== null && (
-            <ContrastPanel
-              q={cur}
-              correct={picked === cur.target}
-              targetStrokes={strokes[cur.target]}
-              distractorStrokes={strokes[cur.distractor]}
-              onNext={next}
-            />
+            <div ref={revealRef}>
+              <ContrastPanel
+                q={cur}
+                correct={picked === cur.target}
+                targetStrokes={strokes[cur.target]}
+                distractorStrokes={strokes[cur.distractor]}
+                onNext={next}
+              />
+            </div>
           )}
         </>
       )}
@@ -327,6 +349,12 @@ function ContrastPanel({
   );
 
   const pct = Math.round(q.pair.likeness * 100);
+  // Same left/right order as the choice buttons above, so each side lines up with what was tapped.
+  const sides = q.options.map((ch) =>
+    ch === q.target
+      ? { char: ch, badge: 'Answer', strokes: targetStrokes, highlight: diffTarget, word: q.word }
+      : { char: ch, badge: 'Look-alike', strokes: distractorStrokes, highlight: diffDistractor, word: q.distractorWord },
+  );
 
   return (
     <>
@@ -340,20 +368,9 @@ function ContrastPanel({
         </div>
 
         <div className="contrast-grid">
-          <ContrastSide
-            char={q.target}
-            badge="Answer"
-            strokes={targetStrokes}
-            highlight={diffTarget}
-            word={q.word}
-          />
-          <ContrastSide
-            char={q.distractor}
-            badge="Look-alike"
-            strokes={distractorStrokes}
-            highlight={diffDistractor}
-            word={q.distractorWord}
-          />
+          {sides.map((side) => (
+            <ContrastSide key={side.char} {...side} />
+          ))}
         </div>
 
         {diffTarget && (
