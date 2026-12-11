@@ -145,7 +145,7 @@ export function Library({ start }: Props) {
 
       {openKanji && (
         <Sheet onClose={() => setOpenKanji(null)}>
-          <KanjiSheet char={openKanji} onAdd={(p) => { add(openKanji, p); setOpenKanji(null); }} />
+          <KanjiSheet char={openKanji} onSelectChar={setOpenKanji} onAdd={(p) => { add(openKanji, p); setOpenKanji(null); }} />
         </Sheet>
       )}
       {openItem && (
@@ -161,11 +161,11 @@ export function Library({ start }: Props) {
   );
 }
 
-function KanjiSheet({ char, onAdd }: { char: string; onAdd: (practice: boolean) => void }) {
+function KanjiSheet({ char, onSelectChar, onAdd }: { char: string; onSelectChar: (c: string) => void; onAdd: (practice: boolean) => void }) {
   const strokes = useStrokes([char]);
   return (
     <div>
-      <KanjiDetail char={char} data={strokes[char]} />
+      <KanjiDetail key={char} char={char} data={strokes[char]} onSelectChar={onSelectChar} />
       <div className="row">
         <button className="btn" style={{ flex: 1 }} onClick={() => onAdd(false)}><IconPlus /> Queue</button>
         <button className="btn primary" style={{ flex: 1 }} onClick={() => onAdd(true)}><IconToday /> Write</button>

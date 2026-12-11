@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { IconArrowRight, IconBack, IconCheck, IconPenFree, IconRepeat, IconSpeaker, IconToday, IconTrace } from '../components/icons';
-import { KanjiDetail } from '../components/KanjiDetail';
+import { IconArrowRight, IconBack, IconCheck, IconChevron, IconPenFree, IconRepeat, IconSpeaker, IconToday, IconTrace } from '../components/icons';
+import { KanjiDetail, KanjiInspectSheet } from '../components/KanjiDetail';
 import { NoteInline } from '../components/NoteField';
 import { StrokeView } from '../components/StrokeView';
 import { useStrokes } from '../components/ui';
@@ -335,6 +335,8 @@ function ResultPanel({ item, pass, results, chars, strokes, trace, onNext }: {
   item: Item; pass: boolean; results: Record<number, PadResult>; chars: string[];
   strokes: ReturnType<typeof useStrokes>; trace: boolean; onNext: () => void;
 }) {
+  const [inspectChar, setInspectChar] = useState<string | null>(null);
+  const [animKeys, setAnimKeys] = useState<Record<string, number>>({});
   const shown = new Set<string>();
   return (
     <>
@@ -349,11 +351,24 @@ function ResultPanel({ item, pass, results, chars, strokes, trace, onNext }: {
           const info = kanjiInfo(c);
           const reading = (info?.on || info?.kun || '').split('、')[0];
           const r = results[i];
+          const playKey = animKeys[c] ?? 0;
           return (
             <div key={i} className="kblock">
               <div className="krow">
                 <span className="big">{c}</span>
-                <span className="mini">{strokes[c] && <StrokeView data={strokes[c]!} colored />}</span>
+                {strokes[c] ? (
+                  <button
+                    type="button"
+                    className="mini mini-btn"
+                    onClick={() => setAnimKeys((m) => ({ ...m, [c]: (m[c] ?? 0) + 1 }))}
+                    aria-label={`Play stroke order for ${c}`}
+                    title="Tap to animate stroke order"
+                  >
+                    <StrokeView key={playKey} data={strokes[c]!} colored animate={playKey > 0} speed={0.38} />
+                  </button>
+                ) : (
+                  <span className="mini" />
+                )}
                 <span className="info">
                   <span className="r jp">{reading}</span>
                   {info && <span className="pill">{shortMeaning(info.meaning)}</span>}
@@ -362,6 +377,14 @@ function ResultPanel({ item, pass, results, chars, strokes, trace, onNext }: {
                     {r && !trace ? ` · ${r.grade ? GRADE_LABEL[r.grade] : r.revealed ? 'shown' : r.mistakes === 0 ? 'no mistakes' : `${r.mistakes} mistake${r.mistakes > 1 ? 's' : ''}`}` : ''}
                   </div>
                 </span>
+                <button
+                  type="button"
+                  className="contrast-more compact"
+                  onClick={() => setInspectChar(c)}
+                  aria-label={`See more details for ${c}`}
+                >
+                  More <IconChevron />
+                </button>
               </div>
               <NoteInline char={c} />
             </div>
@@ -372,6 +395,7 @@ function ResultPanel({ item, pass, results, chars, strokes, trace, onNext }: {
       <button className="btn primary block" onClick={onNext}>
         Next <IconArrowRight />
       </button>
+      {inspectChar && <KanjiInspectSheet initialChar={inspectChar} onClose={() => setInspectChar(null)} />}
     </>
   );
 }

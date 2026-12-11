@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { loadBeesData, type BeesEntry } from '../lib/bees';
 import { getStrokes } from '../lib/kanjivg';
 import { loadKanjiData, type KanjiInfo } from '../lib/kanjidata';
 import { loadSimilarData, type SimilarMap } from '../lib/similar';
@@ -60,6 +61,14 @@ export function useSimilarData() {
   const [data, setData] = useState<SimilarMap | null>(null);
   useEffect(() => {
     loadSimilarData().then(setData).catch(() => setData(new Map()));
+  }, []);
+  return data;
+}
+
+export function useBeesData() {
+  const [data, setData] = useState<Map<string, BeesEntry> | null>(null);
+  useEffect(() => {
+    loadBeesData().then(setData).catch(() => setData(new Map()));
   }, []);
   return data;
 }

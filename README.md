@@ -113,12 +113,13 @@ npm run build    # typechecks app + server, outputs dist/
 ANKI_PROFILE_DIR=/path/to/profile npm run serve
 ```
 
-`npm run data` rebuilds `public/data/kanji.json`. `npm run data:similar` rebuilds `public/data/similar.json`. `npm run icons` rebuilds the icons.
+`npm run data` rebuilds `public/data/kanji.json`. `npm run data:similar` rebuilds `public/data/similar.json`. `npm run data:bees` rebuilds `public/data/bees.json`. `npm run icons` rebuilds the icons.
 
 ## Credits
 
 - Stroke data: [KanjiVG](https://kanjivg.tagaini.net) © Ulrich Apel, CC BY-SA 3.0
 - Kanji dictionary: KANJIDIC2 © EDRDG, CC BY-SA 4.0, via [kanji-data](https://github.com/davidluzgouveia/kanji-data)
+- Enriched kanji details, frequency weights, vocabulary & phonetic families: [Bee's Ultimate Kanji Dictionary (`bee-san/bees-ultimate-kanji-dictionary`)](https://github.com/bee-san/bees-ultimate-kanji-dictionary) (derived from [Jiten](https://jiten.moe), KANJIDIC2, and KanjiVG, CC BY-SA 4.0 / CC BY-SA 3.0)
 - Visually similar kanji pairs, likeness scores & culprit analysis approach: [Kani (`bee-san/kanji_anki`)](https://github.com/bee-san/kanji_anki) & [Kiku](https://github.com/youyoumu/kiku)
 
 ## Contributing
