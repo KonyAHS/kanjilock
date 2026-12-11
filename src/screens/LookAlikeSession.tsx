@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { IconArrowRight, IconBack, IconCheck, IconCompare, IconSpeaker, IconToday } from '../components/icons';
+import { IconArrowRight, IconBack, IconCheck, IconChevron, IconCompare, IconPlay, IconRefresh, IconSpeaker, IconToday } from '../components/icons';
+import { KanjiInspectSheet } from '../components/KanjiDetail';
 import { NoteInline } from '../components/NoteField';
 import { StrokeView } from '../components/StrokeView';
 import { useStrokes } from '../components/ui';
+import { loadBeesData } from '../lib/bees';
 import { playSentence, playWord, preloadAudio } from '../lib/audio';
 import { formatMinutes } from '../lib/date';
 import { kanjiInfo, shortMeaning } from '../lib/kanjidata';
@@ -50,6 +52,7 @@ export function LookAlikeSession({ pairs, kanjiWords, title, onExit, onMore, onW
   const [queue, setQueue] = useState<LookAlikeQuestion[]>(() => buildLookAlikeQuestions(pairs, kanjiWords));
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
+  const [inspectChar, setInspectChar] = useState<string | null>(null);
   const [earned, setEarned] = useState(0);
   const [stats, setStats] = useState({ right: 0, wrong: 0 });
   const retried = useRef(new Set<string>());
@@ -61,8 +64,9 @@ export function LookAlikeSession({ pairs, kanjiWords, title, onExit, onMore, onW
   const cur = queue[idx] as LookAlikeQuestion | undefined;
   const finished = !cur;
 
-  // Preload audio for any Anki words used in this session.
+  // Preload audio and Bee's dictionary data for snappy "See more" sheets.
   useEffect(() => {
+    loadBeesData().catch(() => null);
     if (!settings.speak) return;
     const words = queue.map((q) => q.word).filter((w): w is Item => Boolean(w));
     if (words.length) preloadAudio(words);
@@ -141,9 +145,13 @@ export function LookAlikeSession({ pairs, kanjiWords, title, onExit, onMore, onW
     return () => cancelAnimationFrame(raf);
   }, [picked, idx]);
 
-  // Keyboard shortcuts: 1 / 2 to pick, Enter / Space for Next.
+  // Keyboard shortcuts: 1 / 2 to pick, Enter / Space for Next, Escape to close detail sheet.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (inspectChar) {
+        if (e.key === 'Escape') { e.preventDefault(); setInspectChar(null); }
+        return;
+      }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (!cur) return;
       if (picked === null) {
@@ -156,7 +164,7 @@ export function LookAlikeSession({ pairs, kanjiWords, title, onExit, onMore, onW
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [cur, picked, choose, next]);
+  }, [cur, picked, inspectChar, choose, next]);
 
   const progress = queue.length ? Math.min(1, idx / queue.length) : 1;
   const halfRate = settings.earnRatio * LOOK_ALIKE_EARN_RATE;
@@ -221,11 +229,16 @@ export function LookAlikeSession({ pairs, kanjiWords, title, onExit, onMore, onW
                 correct={picked === cur.target}
                 targetStrokes={strokes[cur.target]}
                 distractorStrokes={strokes[cur.distractor]}
+                onInspect={setInspectChar}
                 onNext={next}
               />
             </div>
           )}
         </>
+      )}
+
+      {inspectChar && (
+        <KanjiInspectSheet initialChar={inspectChar} onClose={() => setInspectChar(null)} />
       )}
     </div>
   );
@@ -331,12 +344,14 @@ function ContrastPanel({
   correct,
   targetStrokes,
   distractorStrokes,
+  onInspect,
   onNext,
 }: {
   q: LookAlikeQuestion;
   correct: boolean;
   targetStrokes: ReturnType<typeof useStrokes>[string];
   distractorStrokes: ReturnType<typeof useStrokes>[string];
+  onInspect: (char: string) => void;
   onNext: () => void;
 }) {
   const diffTarget = useMemo(
@@ -369,15 +384,17 @@ function ContrastPanel({
 
         <div className="contrast-grid">
           {sides.map((side) => (
-            <ContrastSide key={side.char} {...side} />
+            <ContrastSide key={side.char} {...side} onSeeMore={() => onInspect(side.char)} />
           ))}
         </div>
 
-        {diffTarget && (
-          <div className="small" style={{ color: '#b9ad9f', textAlign: 'center', margin: '8px 0 10px' }}>
-            Red strokes mark the difference
-          </div>
-        )}
+        <div className="small" style={{ color: '#b9ad9f', textAlign: 'center', margin: '10px 0 10px' }}>
+          {diffTarget
+            ? 'Red strokes mark the difference · Tap a box for stroke order'
+            : targetStrokes || distractorStrokes
+              ? 'Tap a box to animate stroke order'
+              : ''}
+        </div>
 
         <div className="kblock" style={{ paddingTop: 8 }}>
           <div className="small" style={{ color: '#b9ad9f', marginBottom: 4 }}>
@@ -413,27 +430,63 @@ function ContrastSide({
   strokes,
   highlight,
   word,
+  onSeeMore,
 }: {
   char: string;
   badge: string;
   strokes: ReturnType<typeof useStrokes>[string];
   highlight?: Set<number>;
   word?: Item;
+  onSeeMore: () => void;
 }) {
   const info = kanjiInfo(char);
   const reading = info ? (info.kun || info.on).split('、')[0] : '';
   const meaning = shortMeaning(info?.meaning);
+  const [playKey, setPlayKey] = useState(0);
+  const [playing, setPlaying] = useState(false);
+
+  useEffect(() => {
+    if (!playKey || !strokes) return;
+    setPlaying(true);
+    const totalMs = Math.round((strokes.strokes.length * (0.4 + 0.12) + 0.15) * 1000);
+    const id = window.setTimeout(() => setPlaying(false), totalMs);
+    return () => window.clearTimeout(id);
+  }, [playKey, strokes]);
+
+  const playStrokes = () => {
+    if (!strokes) return;
+    setPlayKey((k) => k + 1);
+  };
 
   return (
     <div className="contrast-side">
       <div className="small" style={{ color: '#b9ad9f', marginBottom: 6, fontWeight: 600 }}>{badge}</div>
-      <div className="contrast-box">
-        {strokes ? (
-          <StrokeView data={strokes} highlight={highlight} />
-        ) : (
+      {strokes ? (
+        <button
+          type="button"
+          className={`contrast-box interactive${playKey > 0 ? ' animated' : ''}${playing ? ' playing' : ''}`}
+          onClick={playStrokes}
+          aria-label={playKey > 0 ? `Replay stroke order for ${char}` : `Play stroke order for ${char}`}
+          title={playKey > 0 ? 'Tap to replay stroke order' : 'Tap to animate stroke order'}
+        >
+          <StrokeView
+            key={playKey}
+            data={strokes}
+            animate={playKey > 0}
+            numbers={playKey > 0}
+            grid={playKey > 0}
+            speed={0.4}
+            highlight={highlight}
+          />
+          <span className="contrast-play-badge" aria-hidden="true">
+            {playKey > 0 ? <IconRefresh /> : <IconPlay />}
+          </span>
+        </button>
+      ) : (
+        <div className="contrast-box">
           <span className="jp" style={{ fontSize: 64, lineHeight: 1 }}>{char}</span>
-        )}
-      </div>
+        </div>
+      )}
       <div style={{ marginTop: 8 }}>
         <div className="jp" style={{ fontWeight: 700, fontSize: 16 }}>
           {char} {reading && <span style={{ fontWeight: 400, color: '#b9ad9f', fontSize: 13 }}>{reading}</span>}
@@ -444,6 +497,14 @@ function ContrastSide({
             {word.text}{word.reading ? ` (${word.reading})` : ''}
           </div>
         )}
+        <button
+          type="button"
+          className="contrast-more"
+          onClick={onSeeMore}
+          aria-label={`See more details for ${char}`}
+        >
+          See more <IconChevron />
+        </button>
       </div>
     </div>
   );

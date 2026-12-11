@@ -244,6 +244,7 @@ export function Learned({ start, openChar, onOpened }: Props) {
           <KanjiSheet
             char={open}
             words={openRow?.words ?? []}
+            onSelectChar={setOpen}
             onWrite={(trace) => writeKanji([open], trace, open)}
           />
         </Sheet>
@@ -272,11 +273,11 @@ function KanjiListRow({ char, note, missed, onPick }: { char: string; note?: str
   );
 }
 
-function KanjiSheet({ char, words, onWrite }: { char: string; words: string[]; onWrite: (trace: boolean) => void }) {
+function KanjiSheet({ char, words, onSelectChar, onWrite }: { char: string; words: string[]; onSelectChar: (c: string) => void; onWrite: (trace: boolean) => void }) {
   const strokes = useStrokes([char]);
   return (
     <div>
-      <KanjiDetail char={char} data={strokes[char]} />
+      <KanjiDetail key={char} char={char} data={strokes[char]} onSelectChar={onSelectChar} />
       {words.length > 0 && <p className="muted small" style={{ marginTop: 0 }}>In: <span className="jp">{words.join('、')}</span></p>}
       <div className="row">
         <button className="btn" style={{ flex: 1 }} onClick={() => onWrite(true)}>
